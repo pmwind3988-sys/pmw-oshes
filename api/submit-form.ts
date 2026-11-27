@@ -1215,8 +1215,9 @@ function layerNotificationRecipients(
   layer: ApiLayerConfigItem,
   storedEmail: string,
 ): string[] {
-  const actors = EMAIL_RE.test(storedEmail)
-    ? [storedEmail]
+  const stored = fixedAssigneeEmails(storedEmail ?? "").filter((email) => EMAIL_RE.test(email));
+  const actors = stored.length > 0
+    ? stored
     : isFixedApiAssignee(layer.assignee) ? fixedAssigneeEmails(layer.assignee.value) : [];
   if (actors.length === 0) return [];
   return resolveLayerRecipients(actors, layer);

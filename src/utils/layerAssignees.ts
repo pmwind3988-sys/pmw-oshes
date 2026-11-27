@@ -83,6 +83,15 @@ function normalize(value: unknown): string {
 }
 
 /**
+ * The addresses held in `L{n}_Email`. Usually one, but a layer whose reviewers
+ * come from a form answer naming several people stores them all in one string
+ * ("a@x.com; b@x.com"), and each of them holds the layer.
+ */
+function storedLayerEmails(storedLayerEmail: unknown): string[] {
+  return parseAssigneeEmails(String(storedLayerEmail ?? "")).filter((email) => EMAIL_RE.test(email));
+}
+
+/**
  * Who to tell that a layer is waiting. `L{n}_Email` names the holder once there
  * is one; a shared layer has none until somebody claims it, so everyone named on
  * it is told instead.
@@ -99,9 +108,9 @@ export function layerRecipients(
   layer: LayerConfigItem | undefined,
   storedLayerEmail: unknown,
 ): string[] {
-  const stored = String(storedLayerEmail ?? "").trim();
-  const actors = EMAIL_RE.test(stored)
-    ? [stored]
+  const stored = storedLayerEmails(storedLayerEmail);
+  const actors = stored.length > 0
+    ? stored
     : layer ? validFixedAssigneeEmails(layer.assignee) : [];
   if (actors.length === 0) return [];
   return resolveLayerRecipients(actors, layer);
@@ -120,8 +129,12 @@ export function claimLayerEmail(
   storedLayerEmail: unknown,
   actorEmail: unknown,
 ): string | undefined {
-  if (!layer || !isSharedAssigneeLayer(layer.assignee)) return undefined;
-  if (normalize(storedLayerEmail)) return undefined;
+  if (!layer) return undefined;
+  // Several people stored from a form answer: whoever acts becomes the holder.
+  if (storedLayerEmails(storedLayerEmail).length < 2) {
+    if (!isSharedAssigneeLayer(layer.assignee)) return undefined;
+    if (normalize(storedLayerEmail)) return undefined;
+  }
   const actor = String(actorEmail ?? "").trim();
   return actor || undefined;
 }
@@ -142,8 +155,11 @@ export function canActOnLayer(
   const signedIn = normalize(signedInEmail);
   if (!signedIn) return false;
 
-  const stored = normalize(storedLayerEmail);
-  if (stored) return stored === signedIn;
+  const stored = storedLayerEmails(storedLayerEmail).map(normalize);
+  if (stored.length > 0) return stored.includes(signedIn);
+  // Something stored that is not a plain address (e.g. a claims login) — compare as is.
+  const raw = normalize(storedLayerEmail);
+  if (raw) return raw === signedIn;
 
   if (!layer) return false;
   return validFixedAssigneeEmails(layer.assignee).some((email) => normalize(email) === signedIn);

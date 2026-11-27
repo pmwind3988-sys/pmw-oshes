@@ -115,6 +115,16 @@ describe("shared layers stay unassigned until someone completes them", () => {
     expect(canActOnLayer(shared, "standin@pmw-group.com", "ashraf@pmw-group.com")).toBe(false);
   });
 
+  it("lets anyone in a stored multi-person answer act, then hands it to whoever acted", () => {
+    const fromAnswer = { ...layer(""), layerNumber: 3, assignee: { type: "field-reference", value: "reviewers" } } as LayerConfigItem;
+    const stored = "ali@pmw-group.com; Siti@pmw-group.com";
+    expect(canActOnLayer(fromAnswer, stored, "siti@pmw-group.com")).toBe(true);
+    expect(canActOnLayer(fromAnswer, stored, "ali@pmw-group.com")).toBe(true);
+    expect(canActOnLayer(fromAnswer, stored, "other@pmw-group.com")).toBe(false);
+    expect(claimLayerEmail(fromAnswer, stored, "ali@pmw-group.com")).toBe("ali@pmw-group.com");
+    expect(layerRecipients(fromAnswer, stored)).toEqual(["ali@pmw-group.com", "Siti@pmw-group.com"]);
+  });
+
   it("stamps the actor only on an unclaimed shared layer", () => {
     const shared = layer(SHARED);
     expect(claimLayerEmail(shared, "", "ashraf@pmw-group.com")).toBe("ashraf@pmw-group.com");
