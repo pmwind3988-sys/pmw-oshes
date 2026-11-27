@@ -40,7 +40,7 @@ import {
 import { editorial } from "../theme/editorial";
 import LoadingScreen, { AUTH_FONT, authPill, authSoft } from "../components/auth/LoadingScreen";
 import { foldOtherAnswers } from "../utils/surveyOtherAnswers";
-import { canActOnLayer, claimLayerEmail, layerRecipients } from "../utils/layerAssignees";
+import { canActOnLayer, claimLayerEmail, layerActorsValue, layerRecipients } from "../utils/layerAssignees";
 import { formatDisplayDateTime } from "../utils/displayDateTime";
 import { REFERENCE_NO_FIELD } from "../utils/referenceNumber";
 import { COMPANY } from "../config/company";
@@ -628,11 +628,16 @@ export default function EvaluationPage() {
 
         const data = await getLayerResponseData(token, resolvedTitle, parseInt(responseId, 10), displayLayerNumber);
         if (!data) { setError("Could not load evaluation data."); setLoading(false); return; }
-        // A layer naming several people is held by none of them until one acts,
-        // so while L{n}_Email is blank any of them may open it.
+        // Same rule as the pmw-hrform builder: everyone in L{n}_Emails may act,
+        // else L{n}_Email. A layer already decided is shown read-only to anyone
+        // who opens the link, so a late click reads "already signed", not "not yours".
+        const layerAlreadyDecided =
+          isTerminalLayerStatus(data.responseFields[`L${displayLayerNumber}_Status`]) ||
+          isTerminalFormStatus(data.responseFields.FormStatus || data.responseFields.Status);
         if (
           data.currentLayer?.authMode !== "public" &&
-          !canActOnLayer(data.currentLayer, data.responseFields[`L${displayLayerNumber}_Email`], userEmail)
+          !layerAlreadyDecided &&
+          !canActOnLayer(data.currentLayer, layerActorsValue(data.responseFields, displayLayerNumber), userEmail)
         ) {
           setError(NOT_ASSIGNED_MESSAGE);
           setLoading(false);
@@ -768,7 +773,7 @@ export default function EvaluationPage() {
       }
 
       if (action === "reject") {
-        const rejectedBy = claimLayerEmail(currentLayer ?? undefined, responseData?.[`L${displayLayerNumber}_Email`], userEmail);
+        const rejectedBy = claimLayerEmail(currentLayer ?? undefined, layerActorsValue(responseData, displayLayerNumber), userEmail);
         await spPatch(token, itemUrl, {
           ...buildRejectedWorkflowPatch(displayLayerNumber, effectiveTotalLayers, now, rejectionReason),
           // A rejection closes the layer too — record who turned it down.
@@ -789,7 +794,7 @@ export default function EvaluationPage() {
           signedAt: now,
           signature: signatureData || undefined,
           // Claims a shared layer for whoever actually reviewed it.
-          email: claimLayerEmail(currentLayer ?? undefined, responseData?.[`L${displayLayerNumber}_Email`], userEmail),
+          email: claimLayerEmail(currentLayer ?? undefined, layerActorsValue(responseData, displayLayerNumber), userEmail),
         });
         await stampLayerSigner(token, itemUrl, displayLayerNumber, userEmail, signerFallbackName);
         await spPatch(token, itemUrl, {
@@ -807,7 +812,7 @@ export default function EvaluationPage() {
           signedAt: now,
           signature: signatureData || undefined,
           // Claims a shared layer for whoever actually approved it.
-          email: claimLayerEmail(currentLayer ?? undefined, responseData?.[`L${displayLayerNumber}_Email`], userEmail),
+          email: claimLayerEmail(currentLayer ?? undefined, layerActorsValue(responseData, displayLayerNumber), userEmail),
         });
         // Stamped before the PDF below is drawn, so the record names its signer.
         await stampLayerSigner(token, itemUrl, displayLayerNumber, userEmail, signerFallbackName);
@@ -824,7 +829,7 @@ export default function EvaluationPage() {
 
       // A shared next layer has no holder yet, so everyone named on it is told.
       const nextApproverEmail = !isFinal
-        ? layerRecipients(nextLayer, responseData?.[`L${nextLayerNumber}_Email`])
+        ? layerRecipients(nextLayer, layerActorsValue(responseData, nextLayerNumber))
         : [];
       await triggerApprovalNotification(token, {
         formTitle,

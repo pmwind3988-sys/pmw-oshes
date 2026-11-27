@@ -6,6 +6,7 @@ import {
   fixedAssigneeEmails,
   isFixedAssignee,
   isSharedAssigneeLayer,
+  layerActorsValue,
   layerRecipients,
   parseAssigneeEmails,
   primaryFixedAssigneeEmail,
@@ -123,6 +124,21 @@ describe("shared layers stay unassigned until someone completes them", () => {
     expect(canActOnLayer(fromAnswer, stored, "other@pmw-group.com")).toBe(false);
     expect(claimLayerEmail(fromAnswer, stored, "ali@pmw-group.com")).toBe("ali@pmw-group.com");
     expect(layerRecipients(fromAnswer, stored)).toEqual(["ali@pmw-group.com", "Siti@pmw-group.com"]);
+  });
+
+  it("reads who may act the way the builder saves it", () => {
+    const l3 = { ...layer(""), layerNumber: 3, assignee: { type: "distribution-list", value: "team@pmw-group.com" } } as unknown as LayerConfigItem;
+    // Builder: first person in L3_Email, everyone in L3_Emails.
+    const saved = { L3_Email: "ali@pmw-group.com", L3_Emails: "ali@pmw-group.com; siti@pmw-group.com" };
+    expect(canActOnLayer(l3, layerActorsValue(saved, 3), "siti@pmw-group.com")).toBe(true);
+    expect(canActOnLayer(l3, layerActorsValue(saved, 3), "ali@pmw-group.com")).toBe(true);
+    expect(canActOnLayer(l3, layerActorsValue(saved, 3), "x@pmw-group.com")).toBe(false);
+    // Reassigned here afterwards: only L3_Email moved, and that person alone holds it.
+    const moved = { ...saved, L3_Email: "standin@pmw-group.com" };
+    expect(canActOnLayer(l3, layerActorsValue(moved, 3), "standin@pmw-group.com")).toBe(true);
+    expect(canActOnLayer(l3, layerActorsValue(moved, 3), "siti@pmw-group.com")).toBe(false);
+    // Older records without the list column.
+    expect(layerActorsValue({ L3_Email: "solo@x.com" }, 3)).toBe("solo@x.com");
   });
 
   it("stamps the actor only on an unclaimed shared layer", () => {

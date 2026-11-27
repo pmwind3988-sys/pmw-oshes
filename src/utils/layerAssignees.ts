@@ -83,6 +83,23 @@ function normalize(value: unknown): string {
 }
 
 /**
+ * Who may act on layer `n`, as saved on the submission — the same rule the
+ * pmw-hrform builder uses (`isLayerActor`): the full `L{n}_Emails` list when it
+ * has one, else `L{n}_Email`. The builder stores only the first person in
+ * `L{n}_Email`, so reading that column alone locks everyone else out.
+ */
+export function layerActorsValue(fields: Record<string, unknown> | null | undefined, n: number): string {
+  if (!fields) return "";
+  const list = String(fields[`L${n}_Emails`] ?? "").trim();
+  const holder = String(fields[`L${n}_Email`] ?? "").trim();
+  if (!list) return holder;
+  // A reassignment from this app moves only L{n}_Email. A holder who is not on
+  // the saved list was put there afterwards, and they alone hold the layer.
+  if (holder && !storedLayerEmails(list).some((email) => normalize(email) === normalize(holder))) return holder;
+  return list;
+}
+
+/**
  * The addresses held in `L{n}_Email`. Usually one, but a layer whose reviewers
  * come from a form answer naming several people stores them all in one string
  * ("a@x.com; b@x.com"), and each of them holds the layer.
