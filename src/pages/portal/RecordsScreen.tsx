@@ -48,6 +48,7 @@ import {
 import { formatAgo, hoursBetween } from "../../utils/portalTime";
 import type { PortalRecord, SubsScope } from "../../types";
 import SubmissionsBoard, { PersonAvatar, StatusLozenge } from "./SubmissionsBoard";
+import { statusLabel } from "../../utils/portalWork";
 
 const BASE_STATUS_OPTIONS: { value: StatusChoice; label: string }[] = [
   { value: "all", label: "All" },
@@ -520,7 +521,7 @@ export default function RecordsScreen() {
                       </TableCell>
                       <TableCell sx={cellSx}>
                         <StatusLozenge tone={recordTone(record, userEmail)}>
-                          {isOnYourLayer(record, userEmail) ? "Waiting for you" : record.status}
+                          {isOnYourLayer(record, userEmail) ? "Waiting for you" : statusLabel(record)}
                         </StatusLozenge>
                       </TableCell>
                       <TableCell sx={{ ...cellSx, pr: 2, whiteSpace: "nowrap", color: "text.secondary", fontWeight: 600 }}>

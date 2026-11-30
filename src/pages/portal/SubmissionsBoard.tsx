@@ -8,7 +8,7 @@ import type { BoardColumn, BoardColumnId } from "../../utils/boardColumns";
 import { formTint, recordTone } from "../../utils/boardColumns";
 import { initialsOf } from "../../utils/portalPeople";
 import { recordKey } from "../../utils/portalRecords";
-import { toneColors, type StatusTone } from "../../utils/portalWork";
+import { statusLabel, toneColors, type StatusTone } from "../../utils/portalWork";
 import type { PortalRecord } from "../../types";
 
 /*
@@ -86,7 +86,7 @@ function BoardCard({
   if (yours) {
     trailing = <StatusLozenge tone="waiting">{record.ageOnLayerLabel}</StatusLozenge>;
   } else if (done) {
-    trailing = <StatusLozenge tone={recordTone(record, userEmail)}>{record.status}</StatusLozenge>;
+    trailing = <StatusLozenge tone={recordTone(record, userEmail)}>{statusLabel(record)}</StatusLozenge>;
   } else if (column === "returned") {
     trailing = (
       <Typography component="span" sx={{ ml: "auto", fontSize: 12, fontWeight: 600, color: "text.secondary", whiteSpace: "nowrap" }}>

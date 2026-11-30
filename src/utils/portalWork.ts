@@ -51,6 +51,29 @@ export function statusTone(status: PortalStatus): StatusTone {
   }
 }
 
+/** Whether a record is a Permit To Work, by its catalogue code or its form name. */
+export function isPermitToWork(record: Pick<PortalRecord, "code" | "formName">): boolean {
+  return record.code.trim().toUpperCase() === "PTW" || /permit\s*to\s*work/i.test(record.formName);
+}
+
+/**
+ * The word a record's status lozenge shows. A permit names the step it is on
+ * ("Layer 2") while it is moving and "Done" once approved, because the people
+ * running a job need to know how far the permit has got, not just that it is
+ * somewhere in approval. Every other form, and every other outcome of a permit
+ * (returned, rejected, cancelled), keeps its plain status.
+ */
+export function statusLabel(
+  record: Pick<PortalRecord, "code" | "formName" | "status" | "at" | "hasWorkflow">,
+): string {
+  if (!isPermitToWork(record)) return record.status;
+  if (record.status === "Approved") return "Done";
+  if ((record.status === "In approval" || record.status === "Past SLA") && record.hasWorkflow) {
+    return `Layer ${record.at + 1}`;
+  }
+  return record.status;
+}
+
 /**
  * The tabs an account may see. Needs you appears only where the account has
  * something to act on: `showNeeds` is `subsScopes(access).includes("needs")`.
