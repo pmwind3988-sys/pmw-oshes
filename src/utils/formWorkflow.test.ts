@@ -41,6 +41,13 @@ describe("describeWorkflow", () => {
     expect(shape.kind).toBe("mixed");
     expect(shape.shortLabel).toBe("1 evaluation + 2 approvals");
   });
+
+  it("describes the chain in the builder's order and titles, never claiming nobody signs", () => {
+    const first = { ...layer(1, "evaluation"), title: "Supervisor check" };
+    const shape = describeWorkflow([layer(3, "approval"), first, layer(2, "evaluation")]);
+    expect(shape.label).toBe("3 layers: Supervisor check → Evaluation → Approval");
+    expect(describeWorkflow([layer(1, "evaluation")]).label).not.toMatch(/never signed/);
+  });
 });
 
 describe("workflowLayers", () => {

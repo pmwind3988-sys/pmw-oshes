@@ -1,6 +1,6 @@
 import type { CatalogueEntry, FormVisibility, LayerConfig, LayerConfigItem, Submission } from "../types";
 import { describeWorkflow, resolveFormVisibility, workflowLayers } from "./formWorkflow";
-import { displayName, layerAssigneeEmail, layerRoleLabel, type PeopleDirectory } from "./portalPeople";
+import { layerAudienceLabel, layerRoleLabel, type PeopleDirectory } from "./portalPeople";
 import { parseDate } from "./portalTime";
 import { deriveFormAcronym } from "./referenceNumber";
 
@@ -82,7 +82,6 @@ export function buildCatalogue({
       const workflow = describeWorkflow(layers);
       const chain = layers.map((layer, index) => layerRoleLabel(layer, index));
       const bucket = counts.get(listTitle) ?? { today: 0, volume: 0 };
-      const firstEmail = layerAssigneeEmail(layers[0]);
 
       // Falls back to the form's own stored flag when the loader could not read
       // the Master Form column, so the badge is never simply absent.
@@ -112,11 +111,7 @@ export function buildCatalogue({
         today: bucket.today,
         // A form with no chain has nobody to route to. Naming "the first
         // approver" anyway is how the file screen came to promise one.
-        firstApprover: !workflow.hasWorkflow
-          ? ""
-          : firstEmail
-            ? displayName(firstEmail, directory)
-            : chain[0] ?? "the first approver",
+        firstApprover: !workflow.hasWorkflow ? "" : layerAudienceLabel(layers[0], directory),
       } satisfies CatalogueEntry;
     })
     .sort((a, b) => a.name.localeCompare(b.name));

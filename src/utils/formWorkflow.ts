@@ -30,10 +30,28 @@ export function workflowLayers(config: LayerConfig | null | undefined): LayerCon
  * whose only layer is an evaluation is not "1 approval layer" — nobody signs
  * it, and calling it an approval is what put it in the wrong queue.
  */
+/** A layer as the form builder names it: its title, else its kind. */
+function layerStepName(layer: LayerConfigItem): string {
+  const title = layer.title?.trim();
+  if (title) return title;
+  return layer.type === "evaluation" ? "Evaluation" : "Approval";
+}
+
+/**
+ * The chain in the builder's own order and words — "Supervisor check →
+ * HSE review → Approval". Counting kinds ("3 evaluation layers — assessed,
+ * never signed") stopped matching the builder: evaluation layers can capture
+ * a signature, and the count hid which step comes first.
+ */
+function chainLabel(layers: readonly LayerConfigItem[]): string {
+  return `${plural(layers.length, "layer")}: ${layers.map(layerStepName).join(" → ")}`;
+}
+
 export function describeWorkflow(layers: readonly LayerConfigItem[]): WorkflowShape {
   const evaluationLayers = layers.filter((layer) => layer.type === "evaluation").length;
   const approvalLayers = layers.length - evaluationLayers;
   const totalLayers = layers.length;
+  const ordered = [...layers].sort((a, b) => a.layerNumber - b.layerNumber);
 
   if (totalLayers === 0) {
     return {
@@ -54,7 +72,7 @@ export function describeWorkflow(layers: readonly LayerConfigItem[]): WorkflowSh
       approvalLayers,
       evaluationLayers: 0,
       totalLayers,
-      label: `${plural(approvalLayers, "approval layer")} — signed in order`,
+      label: chainLabel(ordered),
       shortLabel: plural(approvalLayers, "approval"),
     };
   }
@@ -66,7 +84,7 @@ export function describeWorkflow(layers: readonly LayerConfigItem[]): WorkflowSh
       approvalLayers: 0,
       evaluationLayers,
       totalLayers,
-      label: `${plural(evaluationLayers, "evaluation layer")} — assessed, never signed`,
+      label: chainLabel(ordered),
       shortLabel: plural(evaluationLayers, "evaluation"),
     };
   }
@@ -77,7 +95,7 @@ export function describeWorkflow(layers: readonly LayerConfigItem[]): WorkflowSh
     approvalLayers,
     evaluationLayers,
     totalLayers,
-    label: `${plural(evaluationLayers, "evaluation")} then ${plural(approvalLayers, "approval")}`,
+    label: chainLabel(ordered),
     shortLabel: `${plural(evaluationLayers, "evaluation")} + ${plural(approvalLayers, "approval")}`,
   };
 }
