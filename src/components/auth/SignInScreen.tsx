@@ -71,7 +71,7 @@ export function SignInPage({
           py: { xs: 5, md: 6 },
         }}
       >
-        <Mascot mood="hello" size={220} />
+        <Mascot mood="hello" />
         <Typography sx={{ fontWeight: 700, fontSize: { xs: 22, md: 28 }, lineHeight: 1.3, color: "common.white", maxWidth: 420 }}>
           File a safety form in a minute. See where it is at any time.
         </Typography>

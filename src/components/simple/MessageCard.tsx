@@ -52,7 +52,7 @@ export function MessageCard({
       }}
     >
       <Box sx={{ display: "flex", justifyContent: "center" }}>
-        <Mascot mood={mood} size={128} />
+        <Mascot mood={mood} />
       </Box>
       <Typography
         component={fullPage ? "h1" : "h2"}

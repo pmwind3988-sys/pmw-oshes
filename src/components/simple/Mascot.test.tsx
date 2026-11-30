@@ -21,21 +21,15 @@ const MOODS: MascotMood[] = [
  * and it has to keep the size the caller asks for.
  */
 describe("Mascot", () => {
-  it.each(MOODS)("renders the %s sticker as one hidden image at the default size", (mood) => {
+  it.each(MOODS)("renders the %s sticker as one hidden image at the standard size, with no border", (mood) => {
     const markup = renderToStaticMarkup(<Mascot mood={mood} />);
 
     expect(markup.match(/<img/g)).toHaveLength(1);
     expect(markup).toContain('alt=""');
     expect(markup).toContain('aria-hidden="true"');
-    expect(markup).toContain('width="120"');
-    expect(markup).toContain('height="120"');
-  });
-
-  it("uses the size it is given", () => {
-    const markup = renderToStaticMarkup(<Mascot mood="hello" size={64} />);
-
-    expect(markup).toContain('width="64"');
-    expect(markup).toContain('height="64"');
+    expect(markup).toContain('width="220"');
+    expect(markup).toContain('height="220"');
+    expect(markup).toContain("outline:none");
   });
 
   it("passes the class name through to the image", () => {

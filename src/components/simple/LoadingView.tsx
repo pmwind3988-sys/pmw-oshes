@@ -38,7 +38,7 @@ export function LoadingView({
           "@media (prefers-reduced-motion: reduce)": { animation: "none" },
         }}
       >
-        <Mascot mood="loading" size={120} />
+        <Mascot mood="loading" />
       </Box>
       <Typography component="h1" sx={{ fontWeight: 700, fontSize: 22, color: "text.primary" }}>
         {title}

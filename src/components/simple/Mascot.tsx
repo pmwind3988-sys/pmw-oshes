@@ -42,25 +42,21 @@ const STICKERS: Record<MascotMood, string> = {
   delete: deleteArt,
 };
 
-export default function Mascot({
-  mood,
-  size = 120,
-  className,
-}: {
-  mood: MascotMood;
-  size?: number;
-  className?: string;
-}) {
+/** Every sticker on the site shows at this one large size. */
+export const STICKER_SIZE = 220;
+
+export default function Mascot({ mood, className }: { mood: MascotMood; className?: string }) {
   return (
     <img
       src={STICKERS[mood]}
       alt=""
       aria-hidden="true"
-      width={size}
-      height={size}
+      width={STICKER_SIZE}
+      height={STICKER_SIZE}
       className={className}
       draggable={false}
-      style={{ objectFit: "contain" }}
+      // The site-wide image hairline (index.css) would draw a box round the art.
+      style={{ objectFit: "contain", height: STICKER_SIZE, outline: "none", border: 0 }}
     />
   );
 }
