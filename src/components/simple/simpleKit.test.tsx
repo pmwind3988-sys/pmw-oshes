@@ -76,7 +76,7 @@ describe("LoadingView", () => {
     const markup = renderToStaticMarkup(<LoadingView />);
 
     expect(markup).toContain('aria-hidden="true"');
-    expect(markup.match(/<svg/g)).toHaveLength(1);
+    expect(markup.match(/<img/g)).toHaveLength(1);
   });
 });
 
