@@ -1,5 +1,5 @@
 import type { LayerConfigItem } from "../types";
-import { primaryFixedAssigneeEmail } from "./layerAssignees";
+import { primaryFixedAssigneeEmail, validFixedAssigneeEmails } from "./layerAssignees";
 
 /** email (lowercased) → display name, built from the SharePoint site user list. */
 export type PeopleDirectory = Record<string, string>;
@@ -53,6 +53,25 @@ export function layerRoleLabel(layer: LayerConfigItem | undefined, fallbackIndex
 export function layerAssigneeEmail(layer: LayerConfigItem | undefined): string {
   if (!layer) return "";
   return normalizeEmail(primaryFixedAssigneeEmail(layer.assignee));
+}
+
+/**
+ * Who the first step goes to, as the form builder set it up: every named
+ * person on a multi-person layer (any one of them can act), the person a form
+ * answer names, or the department approver role. Naming only the first
+ * mailbox told everyone else on the layer it was not theirs.
+ */
+export function layerAudienceLabel(layer: LayerConfigItem | undefined, directory: PeopleDirectory = {}): string {
+  if (!layer) return "";
+  const emails = validFixedAssigneeEmails(layer.assignee);
+  if (emails.length === 1) return displayName(emails[0], directory);
+  if (emails.length === 2) return `${displayName(emails[0], directory)} or ${displayName(emails[1], directory)}`;
+  if (emails.length > 2) return `any of ${emails.length} named reviewers`;
+  if (layer.assignee.type === "field-reference") return "the person named in the form";
+  if (layer.assignee.type === "department-approver") {
+    return layer.assignee.roleValue?.trim() || "the department approver";
+  }
+  return layerRoleLabel(layer);
 }
 
 /**
