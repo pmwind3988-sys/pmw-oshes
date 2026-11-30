@@ -8,6 +8,7 @@ import {
   pushRecentRef,
   recentlyViewed,
   signOffLabel,
+  statusLabel,
   statusTone,
   visibleWorkTabs,
   workGreeting,
@@ -28,6 +29,37 @@ describe("statusTone", () => {
     ["Cancelled", "neutral"],
   ])("maps %s to %s", (status, tone) => {
     expect(statusTone(status)).toBe(tone);
+  });
+});
+
+describe("statusLabel", () => {
+  const permit = (status: PortalStatus, at = 0) =>
+    ({ code: "PTW", formName: "Permit To Work", status, at, hasWorkflow: true }) as PortalRecord;
+
+  it("names the layer a permit is on", () => {
+    expect(statusLabel(permit("In approval", 0))).toBe("Layer 1");
+    expect(statusLabel(permit("In approval", 2))).toBe("Layer 3");
+    expect(statusLabel(permit("Past SLA", 1))).toBe("Layer 2");
+  });
+
+  it("says Done once a permit is approved", () => {
+    expect(statusLabel(permit("Approved", 2))).toBe("Done");
+  });
+
+  it("keeps a permit's other outcomes as they are", () => {
+    expect(statusLabel(permit("Returned"))).toBe("Returned");
+    expect(statusLabel(permit("Cancelled"))).toBe("Cancelled");
+    expect(statusLabel(permit("Rejected"))).toBe("Rejected");
+  });
+
+  it("recognises a permit by name when its code differs", () => {
+    expect(statusLabel({ ...permit("In approval", 1), code: "OSH" })).toBe("Layer 2");
+  });
+
+  it("leaves every other form on its plain status", () => {
+    const incident = { code: "INC", formName: "Incident Report", status: "In approval", at: 1, hasWorkflow: true } as PortalRecord;
+    expect(statusLabel(incident)).toBe("In approval");
+    expect(statusLabel({ ...incident, status: "Approved" })).toBe("Approved");
   });
 });
 

@@ -18,6 +18,7 @@ import {
   emptyWorkCopy,
   recentlyViewed,
   signOffLabel,
+  statusLabel,
   statusTone,
   toneColors,
   visibleWorkTabs,
@@ -185,7 +186,7 @@ function WorkRow({ record, tab, onOpen }: { record: PortalRecord; tab: WorkTab; 
           {`${record.reference} · ${record.formName} · ${record.submitter}`}
         </Typography>
       </Box>
-      <Lozenge tone={tone}>{needs ? `Waiting ${record.ageOnLayerLabel}` : record.status}</Lozenge>
+      <Lozenge tone={tone}>{needs ? `Waiting ${record.ageOnLayerLabel}` : statusLabel(record)}</Lozenge>
       {filed && (
         <Typography
           sx={{ display: { xs: "none", sm: "block" }, flex: "none", fontSize: 12.5, fontWeight: 600, color: "text.secondary", whiteSpace: "nowrap" }}
