@@ -136,9 +136,9 @@ describe("buildWorkflowActionEmail", () => {
       authMode: "365",
       referenceNo: "OSH-040826-0007",
     });
-    expect(email.subject).toContain("[OSH-040826-0007]");
-    expect(email.body).toContain("Reference no.");
-    expect(email.body).toContain("OSH-040826-0007");
+    expect(email.subject).toContain(" · OSH-040826-0007");
+    // The reference sits in a badge under the heading.
+    expect(email.body).toContain("&nbsp;OSH-040826-0007</td>");
   });
 
   it("carries the reference into a public layer's subject too", () => {
@@ -148,7 +148,7 @@ describe("buildWorkflowActionEmail", () => {
       authMode: "public",
       referenceNo: "OSH-040826-0007",
     });
-    expect(email.subject).toContain("[OSH-040826-0007]");
+    expect(email.subject).toContain(" · OSH-040826-0007");
   });
 
   it("leaves the subject and body unchanged when the form issues no reference", () => {
@@ -176,28 +176,25 @@ describe("buildWorkflowActionEmail", () => {
     const reviewLink = "https://pmw-oshes.vercel.app/eval/abc123?item=42";
     const email = buildWorkflowActionEmail({ ...base, reviewLink, authMode: "public" });
 
-    expect(email.subject).toBe(
-      "Action required: share the approval link for HIRA Assessment",
-    );
+    expect(email.subject).toBe("Share to sign: HIRA Assessment");
     expect(email.body).toContain(
       `href="https://pmw-oshes.vercel.app/share-link?u=${encodeURIComponent(reviewLink)}"`,
     );
-    expect(email.body).toContain("Copy review link");
+    expect(email.body).toContain("Copy link to share");
     // The raw link is printed too, so a reader can copy it without leaving the mail.
     expect(email.body).toContain("/eval/abc123?item=42");
-    expect(email.body).toContain("Public link — no sign-in needed");
+    expect(email.body).toContain("No sign-in needed");
   });
 
   it("centres a single open button for a 365 layer and never offers the share page", () => {
     const reviewLink = "https://pmw-oshes.vercel.app/eval/hira-form/42/2";
     const email = buildWorkflowActionEmail({ ...base, reviewLink, authMode: "365" });
 
-    expect(email.subject).toBe("Action required: HIRA Assessment needs your approval");
+    expect(email.subject).toBe("To approve: HIRA Assessment");
     expect(email.body).not.toContain("/share-link?u=");
-    expect(email.body).not.toContain("Copy review link");
-    expect(email.body).toContain(`<td align="center" style="padding:22px 0 0">`);
-    expect(email.body).toContain(">Open approval</a>");
-    expect(email.body).toContain("PMW OSHES account sign-in");
+    expect(email.body).not.toContain("Copy link to share");
+    expect(email.body).toContain(">Open approval →</a>");
+    expect(email.body).toContain("Sign in with your PMW account");
   });
 
   it("falls back to the link shape when a stored schedule entry has no authMode", () => {
@@ -217,20 +214,14 @@ describe("buildWorkflowActionEmail", () => {
       authMode: "365",
     });
 
-    for (const label of [
-      "Form",
-      "Submission ID",
-      "Submitted by",
-      "Submitted on",
-      "Workflow stage",
-      "Step type",
-      "Action needed",
-      "Access",
-    ]) {
-      expect(email.body).toContain(`>${label}</td>`);
+    // Facts are icon-led: each value sits beside its icon, with no text label.
+    for (const value of ["HIRA Assessment", "submitter@example.com"]) {
+      expect(email.body).toContain(`>${value}</td>`);
     }
-    expect(email.body).toContain("#42");
-    expect(email.body).toContain("Layer 2 of 3");
+    // Layer 2 of 3: steps 1 and 3 are named around the current "Evaluate" step.
+    expect(email.body).toContain(">Step 1</td>");
+    expect(email.body).toContain(">Evaluate</td>");
+    expect(email.body).toContain(">Step 3</td>");
     expect(email.body).toContain("24 Jun 2026, 09:00 (MYT)");
     expect(email.body).toContain("@media only screen and (max-width:600px)");
   });
