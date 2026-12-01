@@ -85,6 +85,15 @@
         ],
         "createdAt": "2026-12-01T03:09:09.303Z",
         "reason": "Toolbox Form uses the PMW CORE palette and type from the design canvas the user reviewed and asked to build"
+      },
+      {
+        "rule": "design-system-radius",
+        "value": "*",
+        "files": [
+          "src/pages/ToolboxFormPage.tsx"
+        ],
+        "createdAt": "2026-12-01T03:18:25.493Z",
+        "reason": "Toolbox Form uses PMW CORE's square-leaning radii (4/6/10px) from the design canvas the user reviewed and asked to build"
       }
     ]
   }

@@ -5,21 +5,22 @@ Public link: `/toolbox` (QR poster under Manage › Toolbox Form).
 
 ## One-time setup
 
-1. **Build the form in the form builder** (`pmw-hrform`, `/admin/builder?site=oshes`):
-   - Title exactly **Toolbox Form**, public, **no approval layers**.
-   - Questions, with these exact names:
+1. **Create the form**: Manage › Toolbox Form › **Set up Toolbox Form**. One press
+   creates the responses list, publishes the questions and adds the form to the
+   forms list (public, no approval layers). It does nothing if the form exists.
+   You can still edit and republish it in the form builder afterwards, but keep
+   these question names:
 
-     | Name | Type | Required |
-     |---|---|---|
-     | `FullName` | Single-line text | Yes |
-     | `PassportNo` | Single-line text | No |
-     | `ICNumber` | Single-line text | No |
-     | `Factory` | Dropdown: F1, F2, F3, F4, F5 | Yes |
-     | `ToolboxType` | Single-line text, read-only | No (the server fills it) |
-     | `Signature` | Signature pad | Yes |
+   | Name | Type | Required |
+   |---|---|---|
+   | `FullName` | Single-line text | Yes |
+   | `PassportNo` | Single-line text | No |
+   | `ICNumber` | Single-line text | No |
+   | `Factory` | Dropdown: F1, F2, F3, F4, F5 | Yes |
+   | `ToolboxType` | Single-line text, read-only | No (the server fills it) |
+   | `Signature` | Signature pad | Yes |
 
-   - Publish it. It then shows in the forms list like any other, and its old
-     `/form/<slug>` link forwards to `/toolbox`.
+   Its old `/form/toolbox-form` link forwards to `/toolbox`.
 2. **Add toolbox types**: Manage › Toolbox Form › Toolbox types. Add at least
    two, give each a Malay name, and pick the one the form logs. The form stays
    closed until one is picked.

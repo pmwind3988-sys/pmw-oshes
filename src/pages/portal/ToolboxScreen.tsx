@@ -17,6 +17,7 @@ import {
 } from "../../utils/toolbox/adminStore";
 import { downloadBlob, toolboxCsv, toolboxXlsx } from "../../utils/toolbox/export";
 import { printToolboxPoster, toolboxFormUrl } from "../../utils/toolbox/poster";
+import { masterRowExists, setupToolboxForm } from "../../utils/toolbox/setup";
 
 type View = "log" | "types" | "share";
 
@@ -325,24 +326,78 @@ function ShareView({ token }: { token: () => Promise<string> }) {
   );
 }
 
+/**
+ * Shown while the Toolbox Form doesn't exist yet: one press creates and
+ * publishes it, exactly as the app expects it.
+ */
+function SetupBanner({ token, onDone }: { token: () => Promise<string>; onDone: () => void }) {
+  const { toast, userEmail } = usePortal();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await setupToolboxForm(await token(), userEmail || "OSHES admin");
+      toast(result.status === "exists" ? "The Toolbox Form already exists" : "Toolbox Form created and published");
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Set-up didn't finish.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Callout tone="warning" title="The Toolbox Form isn't set up yet" sx={{ mb: 2 }}>
+      <Stack spacing={1.25}>
+        <span>
+          One press creates the form in the forms list, publishes it (public, no approval steps) and makes the list
+          its submissions go into. You can still edit it in the form builder later; keep the question names.
+        </span>
+        {error && <span role="alert">Set-up stopped: {error}. Press again to retry — finished steps are skipped.</span>}
+        <Box>
+          <Button variant="contained" disabled={busy} onClick={() => void run()} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>
+            {busy ? "Setting up…" : "Set up Toolbox Form"}
+          </Button>
+        </Box>
+      </Stack>
+    </Callout>
+  );
+}
+
 /** Manage › Toolbox Form: the submissions log, the toolbox types, and sharing. */
 export default function ToolboxScreen() {
   const { spClient } = usePortal();
   const [view, setView] = useState<View>("log");
   const token = useCallback(() => spClient.acquireToken(), [spClient]);
+  const [formExists, setFormExists] = useState<boolean | null>(null);
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const exists = await masterRowExists(await token());
+        if (alive) setFormExists(exists);
+      } catch {
+        if (alive) setFormExists(null);
+      }
+    })();
+    return () => { alive = false; };
+  }, [token, generation]);
 
   return (
     <ManageLayout active="toolbox">
       <Box sx={{ maxWidth: 1200 }}>
         <PageHeader title="Toolbox Form" subtitle="who took which toolbox, and when" />
+        {formExists === false && <SetupBanner token={token} onDone={() => setGeneration((g) => g + 1)} />}
         <Tabs value={view} onChange={(_, v: View) => setView(v)} sx={{ mb: 2 }}>
           <Tab value="log" label="Submissions" />
           <Tab value="types" label="Toolbox types" />
           <Tab value="share" label="Link, poster & access" />
         </Tabs>
-        {view === "log" && <LogView token={token} />}
+        {view === "log" && <LogView key={generation} token={token} />}
         {view === "types" && <TypesView token={token} />}
-        {view === "share" && <ShareView token={token} />}
+        {view === "share" && <ShareView key={generation} token={token} />}
       </Box>
     </ManageLayout>
   );
