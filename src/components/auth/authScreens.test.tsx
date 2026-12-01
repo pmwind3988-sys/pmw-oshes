@@ -24,7 +24,7 @@ describe("sign-in and guest pages", () => {
     expect(markup).toContain("File a safety form in a minute. See where it is at any time.");
     expect(markup).toContain("Welcome");
     expect(markup).toContain("Sign in with Microsoft 365");
-    expect(markup).toContain("Continue without signing in");
+    expect(markup).not.toContain("Continue without signing in");
     expect(markup).toContain('href="/privacy"');
   });
 
