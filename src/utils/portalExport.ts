@@ -20,7 +20,8 @@
  * list of events, one row each, with its instants converted like everything else.
  */
 import type { AuditEntry, PortalRecord } from "../types";
-import { csvRow, downloadCsv } from "./csv";
+import { csvRow, downloadCsv, parseCsv } from "./csv";
+import { buildXlsxTable, downloadBlob } from "./xlsxTable";
 import { submissionToCsvRow } from "./dashboardResponseCsv";
 import { IMAGES_WITHOUT_TOKEN, collectExportImageData } from "./exportImageData";
 import { buildFormResponseCsv, type ResponseCsvExtra, type ResponseCsvLayer, type ResponseCsvOptions, type ResponseCsvRow } from "./formResponseCsv";
@@ -172,6 +173,35 @@ export async function exportRecordsCsv(
   downloadCsv(buildFormResponseCsv(rows, { siteUrl: SP_SITE_URL, imageData }), datedName("pmw-oshes-records"));
   return { rowCount: records.length, warnings };
 }
+
+/**
+ * The same full export as an Excel workbook: one formatted table, columns sized
+ * to fit, rows tall enough for their text, signatures drawn as pictures.
+ */
+export async function exportRecordsXlsx(
+  records: PortalRecord[],
+  options: { token?: string } = {},
+): Promise<PortalExportResult> {
+  const rows = recordsToCsvRows(records);
+  const { imageData, warnings } = options.token
+    ? await collectExportImageData(options.token, rows)
+    : { imageData: undefined, warnings: [IMAGES_WITHOUT_TOKEN] };
+
+  const [headers = [], ...body] = parseCsv(buildFormResponseCsv(rows, { siteUrl: SP_SITE_URL, imageData }));
+  const blob = await buildXlsxTable(headers, body, "Records");
+  downloadBlob(blob, datedName("pmw-oshes-records").replace(/\.csv$/, ".xlsx"));
+  return { rowCount: records.length, warnings };
+}
+
+export async function exportRecords(
+  records: PortalRecord[],
+  format: ExportFormat,
+  options: { token?: string } = {},
+): Promise<PortalExportResult> {
+  return format === "xlsx" ? exportRecordsXlsx(records, options) : exportRecordsCsv(records, options);
+}
+
+export type ExportFormat = "csv" | "xlsx";
 
 export function exportAuditCsv(entries: AuditEntry[]): PortalExportResult {
   downloadCsv(buildAuditCsv(entries), datedName("pmw-oshes-audit-trail"));

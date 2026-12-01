@@ -24,7 +24,7 @@ import { MessageCard } from "../../components/simple/MessageCard";
 import { Pager } from "../../components/simple/Pager";
 import ExportCsvButton from "../../components/portal/ExportCsvButton";
 import { usePortal } from "../../contexts/PortalContext";
-import { exportRecordsCsv } from "../../utils/portalExport";
+import { exportRecords } from "../../utils/portalExport";
 import {
   boardColumns,
   doneBeyondWindow,
@@ -307,7 +307,8 @@ export default function RecordsScreen() {
             done={(count) =>
               `Exported ${count} record${count === 1 ? "" : "s"} in full: every answer, every decision, signatures as images, times in Malaysian time.`
             }
-            run={(token) => exportRecordsCsv(rows, { token })}
+            formats={["xlsx", "csv"]}
+            run={(token, format) => exportRecords(rows, format, { token })}
             sx={{
               height: 40,
               px: 2,
