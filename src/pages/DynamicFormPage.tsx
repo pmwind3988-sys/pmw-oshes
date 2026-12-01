@@ -2,6 +2,7 @@
  * DynamicFormPage.tsx - Public form renderer
  * Route: /form/:formId
  */
+import { TOOLBOX_FORM_TITLE, TOOLBOX_PATH } from "../utils/toolbox/config";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -692,6 +693,17 @@ export default function DynamicFormPage() {
 
   const [loading, setLoading] = useState(true);
   const [formData, setFormData] = useState<LoadedFormData | null>(null);
+
+  // The Toolbox Form has its own page (language choice, remembered answers,
+  // an OSHES-set toolbox type). Its builder link lands there instead — except
+  // in a test run, which goes through this page's rehearsal machinery.
+  useEffect(() => {
+    const title = formData?.formConfig?.Title;
+    if (typeof title === "string" && title.trim().toLowerCase() === TOOLBOX_FORM_TITLE.toLowerCase()
+      && !new URLSearchParams(window.location.search).has("testTicket")) {
+      window.location.replace(TOOLBOX_PATH);
+    }
+  }, [formData]);
 
   /**
    * A poster's `?location=` is resolved against *this* form's schema, because

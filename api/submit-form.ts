@@ -1,4 +1,5 @@
 import { validateApiKey, setCorsHeaders } from "./_utils/auth.js";
+import { applyToolboxRules, isToolboxForm, readActiveToolboxType } from "./_utils/toolbox.js";
 import {
   getGraphToken,
   getSharePointToken,
@@ -1561,6 +1562,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!surveyJson) {
       logError("api:submit-form", "Published form schema unavailable", undefined, { listTitle });
       return res.status(500).json({ error: "Internal server error. Please try again." });
+    }
+
+    // The Toolbox Form's type is OSHES's choice: the active one from the
+    // Toolbox Types list replaces whatever the browser sent.
+    if (isToolboxForm(listTitle)) {
+      const check = applyToolboxRules(formBody, await readActiveToolboxType(token));
+      if (!check.ok) return res.status(check.status).json({ error: check.error });
     }
 
     const schema = collectSubmissionSchema(surveyJson);

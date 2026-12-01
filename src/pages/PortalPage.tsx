@@ -7,6 +7,7 @@ import ManageScreen from "./portal/ManageScreen";
 import RecordsScreen from "./portal/RecordsScreen";
 import AuditScreen from "./portal/AuditScreen";
 import SmokingLogScreen from "./portal/SmokingLogScreen";
+import ToolboxScreen from "./portal/ToolboxScreen";
 import SettingsScreen from "./portal/SettingsScreen";
 
 function ScreenBody() {
@@ -18,6 +19,8 @@ function ScreenBody() {
       return <AuditScreen />;
     case "smoking":
       return <SmokingLogScreen />;
+    case "toolbox":
+      return <ToolboxScreen />;
     case "settings":
       return <SettingsScreen />;
     case "manage":
