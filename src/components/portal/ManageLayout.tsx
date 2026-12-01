@@ -5,10 +5,10 @@ import { manageScreens } from "../../utils/portalRole";
 import { builderUrl } from "../../config/oshes";
 import { TINTS } from "../../theme/simple";
 import { radius } from "../../theme/surfaces";
-import { ExternalLink, History, LayoutGrid, SmokingRoomsOutlined, Wrench, type IconComponent } from "../ui/Icons";
+import { ExternalLink, History, LayoutGrid, ListChecks, SmokingRoomsOutlined, Wrench, type IconComponent } from "../ui/Icons";
 
 /** Which Manage page is showing, so the sidebar can mark it. */
-export type ManageSection = "overview" | "tests" | "smoking" | "audit";
+export type ManageSection = "overview" | "tests" | "smoking" | "toolbox" | "audit";
 
 /** One row of the sidebar. Every row is in the same 40px hit area; the active one takes the tint. */
 const itemSx = {
@@ -79,6 +79,7 @@ export default function ManageLayout({ active, children }: { active: ManageSecti
         <Stack component="ul" spacing={0.25} sx={{ listStyle: "none", m: 0, p: 0 }}>
           {row("overview", "Overview", LayoutGrid, () => setScreen("manage"))}
           {pages.includes("smoking") && row("smoking", "Smoking log", SmokingRoomsOutlined, () => setScreen("smoking"))}
+          {pages.includes("toolbox") && row("toolbox", "Toolbox Form", ListChecks, () => setScreen("toolbox"))}
           {pages.includes("audit") && row("audit", "History", History, () => setScreen("audit"))}
           {canRunTestRuns && row("tests", "Test runs", Wrench, () => {
             setScreen("manage");

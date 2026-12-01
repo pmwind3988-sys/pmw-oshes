@@ -269,6 +269,7 @@ const loadEvaluationPage = () => import("./pages/EvaluationPage");
 const loadPrivacyNoticePage = () => import("./pages/PrivacyNoticePage");
 const loadPublicReportPage = () => import("./pages/PublicReportPage");
 const loadSmokingScanPage = () => import("./pages/SmokingScanPage");
+const loadToolboxFormPage = () => import("./pages/ToolboxFormPage");
 const loadShareLinkPage = () => import("./pages/ShareLinkPage");
 const loadNativeFormPreviewPage = () => import("./pages/NativeFormPreviewPage");
 const PortalContainer = lazy(() => import("./components/portal/PortalContainer"));
@@ -279,6 +280,7 @@ function isPublicRoutePath(pathname: string): boolean {
     pathname === "/report" ||
     pathname === "/track" ||
     pathname === "/smoke" ||
+    pathname === "/toolbox" ||
     // Public review links are forwarded to people without an account, so the
     // page that hands the link on must open without one too.
     pathname === "/share-link" ||
@@ -1341,6 +1343,14 @@ export default function App() {
             element={
               <ErrorBoundary>
                 <LazyRoute load={loadSmokingScanPage} fallback={<LoadingScreen status="Opening the smoking log..." />} />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/toolbox"
+            element={
+              <ErrorBoundary>
+                <LazyRoute load={loadToolboxFormPage} fallback={<LoadingScreen status="Opening the toolbox form..." />} />
               </ErrorBoundary>
             }
           />

@@ -2,6 +2,7 @@ import { validateApiKey, setCorsHeaders } from "./_utils/auth.js";
 import { getGraphToken, queryListItems } from "./_utils/graphClient.js";
 import { logError } from "./_utils/logger.js";
 import { OSHES_LISTS } from "./_utils/oshesConfig.js";
+import { isToolboxForm, readActiveToolboxType } from "./_utils/toolbox.js";
 
 interface ApiRequest {
   query: Record<string, string | string[]>;
@@ -43,6 +44,25 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     const token = await getGraphToken();
     const items = await queryListItems(token, OSHES_LISTS.masterForm, { top: 200 });
+
+    // `?toolbox=1`: what the Toolbox Form page needs before it can open — the
+    // form's slug and published version, and the toolbox type OSHES has set.
+    // Rides on this route so the deployment does not gain a function.
+    if (req.query.toolbox) {
+      const row = items.map((item) => item.fields as Record<string, unknown>).find((f) => isToolboxForm(f.Title));
+      if (!row || row.IsPublished === false || row.IsPublic === false) {
+        return res.status(404).json({ error: "toolbox-form-missing" });
+      }
+      const active = await readActiveToolboxType(token);
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({
+        listTitle: String(row.Title ?? ""),
+        slug: String(row.Slug ?? ""),
+        formVersion: String(row.CurrentVersion ?? ""),
+        publishKey: String(row.CurrentPublishKey ?? ""),
+        toolboxType: active ? { name: active.name, nameMs: active.nameMs || active.name } : null,
+      });
+    }
 
     const forms: PublicFormSummary[] = [];
 

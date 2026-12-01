@@ -31,6 +31,60 @@
         ],
         "createdAt": "2026-11-20T02:55:35.427Z",
         "reason": "Claude: L326 is a regex extracting <img src> from stored HTML, not markup"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "*",
+        "files": [
+          "src/pages/ToolboxFormPage.tsx"
+        ],
+        "createdAt": "2026-12-01T03:06:40.446Z",
+        "reason": "Toolbox Form uses the PMW CORE palette from the design canvas the user reviewed and asked to build"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "*",
+        "files": [
+          "src/utils/toolbox/poster.ts"
+        ],
+        "createdAt": "2026-12-01T03:09:08.782Z",
+        "reason": "Toolbox Form uses the PMW CORE palette and type from the design canvas the user reviewed and asked to build"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "src/utils/toolbox/poster.ts"
+        ],
+        "createdAt": "2026-12-01T03:09:08.916Z",
+        "reason": "Toolbox Form uses the PMW CORE palette and type from the design canvas the user reviewed and asked to build"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "*",
+        "files": [
+          "src/pages/portal/ToolboxScreen.tsx"
+        ],
+        "createdAt": "2026-12-01T03:09:09.036Z",
+        "reason": "Toolbox Form uses the PMW CORE palette and type from the design canvas the user reviewed and asked to build"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "src/pages/portal/ToolboxScreen.tsx"
+        ],
+        "createdAt": "2026-12-01T03:09:09.148Z",
+        "reason": "Toolbox Form uses the PMW CORE palette and type from the design canvas the user reviewed and asked to build"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "src/pages/ToolboxFormPage.tsx"
+        ],
+        "createdAt": "2026-12-01T03:09:09.303Z",
+        "reason": "Toolbox Form uses the PMW CORE palette and type from the design canvas the user reviewed and asked to build"
       }
     ]
   }

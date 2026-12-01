@@ -38,7 +38,7 @@ export interface PortalAccess {
  * The pages the portal can show. Which ones an account may reach comes from `PortalAccess`.
  * "record" is one submission's page, reached from a list and left back to where it was opened from.
  */
-export type PortalScreen = "home" | "subs" | "manage" | "audit" | "smoking" | "settings" | "record";
+export type PortalScreen = "home" | "subs" | "manage" | "audit" | "smoking" | "toolbox" | "settings" | "record";
 
 /**
  * Which slice of the submissions screen is showing. "needs" is what is waiting

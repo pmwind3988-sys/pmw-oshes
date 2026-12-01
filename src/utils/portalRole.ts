@@ -162,6 +162,8 @@ export function manageScreens(access: PortalAccess): PortalScreen[] {
   const screens: PortalScreen[] = [];
   if (access.canSeeAudit) screens.push("audit");
   if (access.isAdmin || access.isAuditor) screens.push("smoking");
+  // Toolbox Form submissions are for OSHES admins only.
+  if (access.isAdmin) screens.push("toolbox");
   return screens;
 }
 
