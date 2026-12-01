@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bottlenecks,
   currentLayerType,
+  filedBetween,
   layerActionLabel,
   queueFor,
   queueVoice,
@@ -239,6 +240,8 @@ describe("recordMatchesQuery", () => {
     expect(record.stage).toBe("Recorded");
     expect(record.layerLabel).toBe("No approval step");
     expect(record.currentAssigneeEmail).toBe("");
+    // Finished on filing, so the board shows it under Done, not In approval.
+    expect(record.done).toBe(true);
   });
 
   it("cannot make a form with no layers overdue, however long ago it was filed", () => {
@@ -451,5 +454,32 @@ describe("queueVoice", () => {
     // A settled record must not drag the panel title back to "approval" — the
     // fallback is what speaks when nothing is actually waiting.
     expect(queueVoice([settled], "evaluation").title).toBe("Awaiting your evaluation");
+  });
+});
+
+describe("filedBetween", () => {
+  // 2026-11-30 23:30 MYT, 2026-12-01 00:10 MYT, 2026-12-02 23:59 MYT.
+  const lateNov30 = { filedAt: new Date("2026-11-30T15:30:00Z") };
+  const earlyDec1 = { filedAt: new Date("2026-11-30T16:10:00Z") };
+  const lateDec2 = { filedAt: new Date("2026-12-02T15:59:00Z") };
+
+  it("includes both end days on the Malaysian calendar", () => {
+    expect(filedBetween(lateNov30, "2026-12-01", "2026-12-02")).toBe(false);
+    expect(filedBetween(earlyDec1, "2026-12-01", "2026-12-02")).toBe(true);
+    expect(filedBetween(lateDec2, "2026-12-01", "2026-12-02")).toBe(true);
+    expect(filedBetween(earlyDec1, "2026-12-01", "2026-12-01")).toBe(true);
+  });
+
+  it("leaves a blank end open", () => {
+    expect(filedBetween(lateNov30, "", "2026-11-30")).toBe(true);
+    expect(filedBetween(lateNov30, "2026-12-01", "")).toBe(false);
+    expect(filedBetween(lateDec2, "2026-12-01", "")).toBe(true);
+    expect(filedBetween({ filedAt: null }, "", "")).toBe(true);
+    expect(filedBetween({ filedAt: null }, "2026-12-01", "")).toBe(false);
+  });
+
+  it("reads a reversed range the right way round", () => {
+    expect(filedBetween(earlyDec1, "2026-12-02", "2026-12-01")).toBe(true);
+    expect(filedBetween(lateNov30, "2026-12-02", "2026-12-01")).toBe(false);
   });
 });
