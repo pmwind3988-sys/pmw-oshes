@@ -120,7 +120,9 @@ export function derivePortalAccess(input: PortalRoleInput): PortalAccess {
  * down.
  */
 export function canWithdrawRecord(record: PortalRecord, access: PortalAccess, userEmail: string): boolean {
-  if (access.readOnly || record.done) return false;
+  // A record with no approval step is finished on filing but can still be
+  // voided, which is how a duplicate Toolbox entry is set aside.
+  if (access.readOnly || (record.done && record.status !== "Recorded")) return false;
   if (access.isAdmin) return true;
   return record.submitterEmail === normalizeEmail(userEmail) && record.at === 0;
 }

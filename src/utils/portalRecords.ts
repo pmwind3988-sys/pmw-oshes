@@ -148,6 +148,25 @@ export function filedWithin(record: Pick<PortalRecord, "filedAt">, range: FiledR
   return now.getTime() - record.filedAt.getTime() <= days * 86_400_000;
 }
 
+/**
+ * Whether a record was filed between two Malaysian calendar days, both
+ * inclusive. Each bound is a `YYYY-MM-DD` day or blank for open-ended; a
+ * reversed pair is read the right way round. A record with no filing date
+ * passes only when both bounds are blank.
+ */
+export function filedBetween(record: Pick<PortalRecord, "filedAt">, from: string, to: string): boolean {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  let start = day.test(from) ? Date.parse(`${from}T00:00:00+08:00`) : null;
+  let end = day.test(to) ? Date.parse(`${to}T00:00:00+08:00`) + 86_400_000 : null;
+  if (start === null && end === null) return true;
+  if (start !== null && end !== null && start >= end) {
+    [start, end] = [end - 86_400_000, start + 86_400_000];
+  }
+  if (!record.filedAt) return false;
+  const filed = record.filedAt.getTime();
+  return (start === null || filed >= start) && (end === null || filed < end);
+}
+
 /** Strips separators so punctuation in a pasted reference does not matter. */
 function compact(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -276,7 +295,10 @@ export function toPortalRecord(
   const hasSla = hasWorkflow && slaDays > 0;
 
   const statusPreview = (submission.formStatus ?? "").toLowerCase();
-  const done = /complete|approved|closed|cancel|withdraw|reject/.test(statusPreview);
+  // A form with no approval step is finished the moment it is filed (the
+  // Toolbox Form, for one). Left "not done", the board put it under In
+  // approval and counted it as layer "1 of 0".
+  const done = !hasWorkflow || /complete|approved|closed|cancel|withdraw|reject/.test(statusPreview);
   const returned = /return/.test(statusPreview);
 
   const hoursOverdue = hasSla ? hoursOnLayer - slaDays * 24 : 0;
@@ -373,7 +395,7 @@ export function toPortalRecord(
     status,
     layerLabel: hasWorkflow ? `Layer ${at + 1} of ${totalLayers}` : "No approval step",
     stage: done
-      ? status === "Approved" ? "Complete" : "Withdrawn"
+      ? status === "Approved" ? "Complete" : status === "Recorded" ? "Recorded" : "Withdrawn"
       : returned
         ? "With the submitter"
         : hasWorkflow

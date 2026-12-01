@@ -38,6 +38,7 @@ import type { SubsView } from "../../utils/portalPrefs";
 import { subsScopes } from "../../utils/portalRole";
 import {
   anySla,
+  filedBetween,
   filedWithin,
   matchesStatusChoice,
   recordKey,
@@ -63,11 +64,15 @@ const BASE_STATUS_OPTIONS: { value: StatusChoice; label: string }[] = [
   { value: "Rejected", label: "Rejected" },
 ];
 
-const FILED_OPTIONS: { value: FiledRange; label: string }[] = [
+/** The Filed menu: the preset windows, plus a from/to range picked by day. */
+type FiledChoice = FiledRange | "custom";
+
+const FILED_OPTIONS: { value: FiledChoice; label: string }[] = [
   { value: "any", label: "Any time" },
   { value: "today", label: "Today" },
   { value: "7d", label: "Last 7 days" },
   { value: "30d", label: "Last 30 days" },
+  { value: "custom", label: "Date range…" },
 ];
 
 const SCOPE_ORDER: SubsScope[] = ["all", "mine", "needs"];
@@ -198,7 +203,9 @@ export default function RecordsScreen() {
     // see no reason for. Only a plain visit honours the "hide settled" pref.
     focusStatus ?? (searchSeed ? "all" : prefs.hideSettled ? "open" : "all"),
   );
-  const [filedRange, setFiledRange] = useState<FiledRange>(focusFiled ?? "any");
+  const [filedRange, setFiledRange] = useState<FiledChoice>(focusFiled ?? "any");
+  const [filedFrom, setFiledFrom] = useState("");
+  const [filedTo, setFiledTo] = useState("");
   // Seeded from the shell's search bar, then owned here. PortalPage keys this
   // component on `searchSeedAt`, so each submitted search remounts it.
   const [query, setQuery] = useState(searchSeed);
@@ -223,10 +230,12 @@ export default function RecordsScreen() {
     return source.filter((record) => {
       if (formFilter !== "all" && record.listTitle !== formFilter) return false;
       if (!matchesStatusChoice(record, statusFilter)) return false;
-      if (!filedWithin(record, filedRange, instant)) return false;
+      if (filedRange === "custom") {
+        if (!filedBetween(record, filedFrom, filedTo)) return false;
+      } else if (!filedWithin(record, filedRange, instant)) return false;
       return recordMatchesQuery(record, query);
     });
-  }, [source, formFilter, statusFilter, filedRange, query]);
+  }, [source, formFilter, statusFilter, filedRange, filedFrom, filedTo, query]);
 
   const current = paginate(rows, page, prefs.pageSize);
   const scopedForm = catalogue.find((entry) => entry.listTitle === formFilter) ?? null;
@@ -402,7 +411,7 @@ export default function RecordsScreen() {
           label="Filed"
           value={filedRange}
           onChange={(event) => {
-            setFiledRange(event.target.value as FiledRange);
+            setFiledRange(event.target.value as FiledChoice);
             setPage(1);
           }}
           sx={fieldSx}
@@ -413,6 +422,35 @@ export default function RecordsScreen() {
             </MenuItem>
           ))}
         </TextField>
+
+        {filedRange === "custom" && (
+          <>
+            <TextField
+              type="date"
+              size="small"
+              label="From"
+              value={filedFrom}
+              onChange={(event) => {
+                setFiledFrom(event.target.value);
+                setPage(1);
+              }}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: filedTo || undefined } }}
+              sx={fieldSx}
+            />
+            <TextField
+              type="date"
+              size="small"
+              label="To"
+              value={filedTo}
+              onChange={(event) => {
+                setFiledTo(event.target.value);
+                setPage(1);
+              }}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: filedFrom || undefined } }}
+              sx={fieldSx}
+            />
+          </>
+        )}
       </Stack>
 
       {rows.length === 0 ? (
