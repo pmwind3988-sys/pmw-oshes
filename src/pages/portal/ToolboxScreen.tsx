@@ -17,7 +17,7 @@ import {
 } from "../../utils/toolbox/adminStore";
 import { downloadBlob, toolboxCsv, toolboxXlsx } from "../../utils/toolbox/export";
 import { printToolboxPoster, toolboxFormUrl } from "../../utils/toolbox/poster";
-import { masterRowExists, setupToolboxForm } from "../../utils/toolbox/setup";
+import { ensureToolboxResponseList, masterRowExists, setupToolboxForm } from "../../utils/toolbox/setup";
 
 type View = "log" | "types" | "share";
 
@@ -288,6 +288,31 @@ function ShareView({ token }: { token: () => Promise<string> }) {
           </Stack>
         </Stack>
       </Widget>
+      <Widget title="Check set-up">
+        <Stack spacing={1.25}>
+          <Typography color="text.secondary">
+            If submitting fails with “field … is not provisioned”, this adds whatever the submissions list is missing. Nothing is deleted.
+          </Typography>
+          <Box>
+            <Button variant="outlined" disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void (async () => {
+                  try {
+                    await ensureToolboxResponseList(await token());
+                    toast("Submissions list checked — every column is in place");
+                  } catch (e) {
+                    toast(e instanceof Error ? e.message : "Couldn't check the list");
+                  } finally {
+                    setBusy(false);
+                  }
+                })();
+              }}>
+              Check and repair
+            </Button>
+          </Box>
+        </Stack>
+      </Widget>
       <Widget title="Who can read submissions">
         {!access ? <CircularProgress size={20} /> : !access.exists ? (
           <Callout tone="warning">
@@ -339,7 +364,7 @@ function SetupBanner({ token, onDone }: { token: () => Promise<string>; onDone: 
     setError("");
     try {
       const result = await setupToolboxForm(await token(), userEmail || "OSHES admin");
-      toast(result.status === "exists" ? "The Toolbox Form already exists" : "Toolbox Form created and published");
+      toast(result.status === "exists" ? "The Toolbox Form already exists — its columns are checked" : "Toolbox Form created and published");
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Set-up didn't finish.");
