@@ -54,6 +54,20 @@ export function toolboxLayerConfig(): Record<string, unknown> {
   return { version: "1.0", code: TOOLBOX_CODE, isPublic: true, layers: [] };
 }
 
+/**
+ * Written by `api/submit-form.ts` on every submission (`buildSubmissionFields`
+ * and `isCoreSubmissionField`). The server refuses the whole submission when a
+ * list lacks one, so every one must exist before the first worker submits.
+ */
+export const TOOLBOX_CORE_COLUMNS: SpColumnSpec[] = [
+  { n: "SubmittedAt", k: SP_FIELD_KIND.dateTime },
+  { n: "SubmittedBy", k: SP_FIELD_KIND.text },
+  { n: "FormVersion", k: SP_FIELD_KIND.text },
+  { n: "PublishKey", k: SP_FIELD_KIND.text },
+  { n: "FormID", k: SP_FIELD_KIND.text },
+  { n: "RawJSON", k: SP_FIELD_KIND.note, ml: true },
+];
+
 /** Columns of the responses list. */
 export function toolboxResponseColumns(): SpColumnSpec[] {
   const f = TOOLBOX_FIELDS;
@@ -65,8 +79,7 @@ export function toolboxResponseColumns(): SpColumnSpec[] {
     { n: f.toolboxType, k: SP_FIELD_KIND.text },
     // A URL column: the server stores the signature picture and links it here.
     { n: f.signature, k: SP_FIELD_KIND.image },
-    { n: "SubmittedBy", k: SP_FIELD_KIND.text },
-    { n: "PublishKey", k: SP_FIELD_KIND.text },
+    ...TOOLBOX_CORE_COLUMNS,
     ...PDPA_COLUMN_SPECS,
   ];
 }
@@ -136,9 +149,8 @@ async function addRow(token: string, list: string, fields: Record<string, unknow
   return skipped;
 }
 
-export async function setupToolboxForm(token: string, publishedBy: string, now = new Date()): Promise<SetupResult> {
-  if (await masterRowExists(token)) return { status: "exists" };
-
+/** The responses list and every column a submission writes. Safe to run again. */
+export async function ensureToolboxResponseList(token: string): Promise<void> {
   await ensureListSchema(token, {
     title: TOOLBOX_FORM_TITLE,
     description: "Toolbox Form submissions",
@@ -147,6 +159,16 @@ export async function setupToolboxForm(token: string, publishedBy: string, now =
   await ensureWorkflowColumns(token, TOOLBOX_FORM_TITLE, 0);
   await ensureColumns(token, TOOLBOX_FORM_TITLE, PDPA_COLUMN_SPECS);
   await ensureReferenceNoColumn(token, TOOLBOX_FORM_TITLE).catch(() => undefined);
+}
+
+/**
+ * Create and publish the form, or — when it already exists — only make sure
+ * its responses list has every column, which repairs a list made before a
+ * column was added here.
+ */
+export async function setupToolboxForm(token: string, publishedBy: string, now = new Date()): Promise<SetupResult> {
+  await ensureToolboxResponseList(token);
+  if (await masterRowExists(token)) return { status: "exists" };
 
   // A retry after a half-finished run must not publish the version twice.
   const versionFilter = encodeURIComponent(`FormTitle eq '${TOOLBOX_FORM_TITLE}' and FormVersion eq '${TOOLBOX_VERSION}'`);

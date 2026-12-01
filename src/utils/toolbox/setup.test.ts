@@ -34,6 +34,8 @@ describe("toolbox set-up", () => {
     const columns = toolboxResponseColumns().map((c) => c.n);
     for (const name of Object.values(TOOLBOX_FIELDS)) expect(columns).toContain(name);
     expect(columns).toContain("PDPAConsent");
+    // Every field the server writes on each submission.
+    for (const core of ["SubmittedAt", "SubmittedBy", "FormVersion", "PublishKey", "FormID", "RawJSON"]) expect(columns).toContain(core);
   });
 
   it("writes only columns the list has, under their real names", () => {
