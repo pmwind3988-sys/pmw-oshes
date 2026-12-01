@@ -60,7 +60,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         slug: String(row.Slug ?? ""),
         formVersion: String(row.CurrentVersion ?? ""),
         publishKey: String(row.CurrentPublishKey ?? ""),
-        toolboxType: active ? { name: active.name, nameMs: active.nameMs || active.name } : null,
+        toolboxType: active
+          ? { name: active.name, nameMs: active.nameMs || active.name, sessionAt: active.sessionAt, conductedBy: active.conductedBy }
+          : null,
       });
     }
 

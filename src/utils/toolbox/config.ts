@@ -4,8 +4,8 @@
  * The form is built in the form builder (title "Toolbox Form", no approval
  * layers, public) with the question names in TOOLBOX_FIELDS. This app adds the
  * extras the builder does not have: a language choice, answers remembered on
- * the worker's phone, and a toolbox type that OSHES sets and the worker cannot
- * change. Server half: `api/_utils/toolbox.ts` — keep the names in step.
+ * the worker's phone, and a toolbox type, session date/time and conductor that
+ * OSHES sets and the worker cannot change. Server half: `api/_utils/toolbox.ts` — keep the names in step.
  */
 
 export const TOOLBOX_FORM_TITLE = "Toolbox Form";
@@ -15,19 +15,22 @@ export const TOOLBOX_PATH = "/toolbox";
 
 export const TOOLBOX_FIELDS = {
   fullName: "FullName",
-  passportNo: "PassportNo",
-  icNumber: "ICNumber",
+  passportIc: "PassportIC",
   factory: "Factory",
   toolboxType: "ToolboxType",
   signature: "Signature",
+  sessionAt: "SessionAt",
+  conductedBy: "ConductedBy",
 } as const;
+
+/** Columns from before Passport / IC became one answer; still read for old rows. */
+export const TOOLBOX_LEGACY_FIELDS = { passportNo: "PassportNo", icNumber: "ICNumber" } as const;
 
 export type ToolboxLang = "ms" | "en";
 
 export interface RememberedWorker {
   fullName: string;
-  passportNo: string;
-  icNumber: string;
+  passportIc: string;
 }
 
 const LANG_KEY = "oshes.toolbox.lang";
@@ -55,19 +58,18 @@ export function readWorker(): RememberedWorker | null {
   try {
     const raw = localStorage.getItem(WORKER_KEY);
     if (!raw) return null;
-    const v = JSON.parse(raw) as Partial<RememberedWorker>;
-    const worker = {
-      fullName: typeof v.fullName === "string" ? v.fullName : "",
-      passportNo: typeof v.passportNo === "string" ? v.passportNo : "",
-      icNumber: typeof v.icNumber === "string" ? v.icNumber : "",
-    };
-    return worker.fullName || worker.passportNo || worker.icNumber ? worker : null;
+    const v = JSON.parse(raw) as Partial<RememberedWorker> & { passportNo?: unknown; icNumber?: unknown };
+    const text = (x: unknown) => (typeof x === "string" ? x.trim() : "");
+    // Saved before Passport / IC was one answer: take whichever was filled.
+    const passportIc = text(v.passportIc) || text(v.icNumber) || text(v.passportNo);
+    const worker = { fullName: text(v.fullName), passportIc };
+    return worker.fullName || worker.passportIc ? worker : null;
   } catch {
     return null;
   }
 }
 
-/** Only name, passport and IC are kept — never the factory, type or signature. */
+/** Only name and passport / IC are kept — never the factory, type or signature. */
 export function saveWorker(worker: RememberedWorker | null): void {
   try {
     if (worker) localStorage.setItem(WORKER_KEY, JSON.stringify(worker));
@@ -91,6 +93,21 @@ export function formatToolboxDateTime(value: string | Date): string {
   return `${dd}/${mm}/${yyyy} ${h12}:${min} ${h24 < 12 ? "AM" : "PM"}`;
 }
 
+const MYT_MS = 8 * 60 * 60 * 1000;
+
+/** An ISO instant as the yyyy-mm-ddThh:mm a datetime-local box shows, in Malaysia time. */
+export function toMytLocalInput(iso: string): string {
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? "" : new Date(time + MYT_MS).toISOString().slice(0, 16);
+}
+
+/** What a datetime-local box holds, read as Malaysia time, as an ISO instant ("" when empty). */
+export function fromMytLocalInput(local: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return "";
+  const time = Date.parse(`${local}:00+08:00`);
+  return Number.isNaN(time) ? "" : new Date(time).toISOString();
+}
+
 const EN = {
     title: "Toolbox Form",
     intro: "Log the toolbox you’re taking out. Takes under a minute.",
@@ -98,11 +115,12 @@ const EN = {
     remembered: "Filled in from your last visit on this device.",
     forget: "Not you? Clear",
     toolboxType: "Toolbox type",
-    toolboxTypeHint: "Set by OSHES for this toolbox. You can’t change it.",
     fullName: "Full name",
-    passportNo: "Passport no.",
-    icNumber: "IC number",
-    optional: "Optional",
+    passportIc: "Passport / IC no.",
+    sessionAt: "Date & time",
+    conductedBy: "Conducted by",
+    notSet: "Not set",
+    lockedHint: "Set by OSHES. You can’t change these.",
     factory: "Factory",
     signature: "Signature",
     tapToSign: "Tap to sign",
@@ -115,7 +133,7 @@ const EN = {
     close: "Close",
     consent: "I agree to the Privacy Notice and to OSHES keeping this record.",
     privacy: "Privacy notice",
-    memoryNote: "Your name, passport and IC number are saved on this device to fill in next time. Only OSHES can see what you submit.",
+    memoryNote: "Your name and passport / IC number are saved on this device to fill in next time. Only OSHES can see what you submit.",
     submit: "Submit",
     submitting: "Submitting…",
     keepOpen: "Please keep this page open.",
@@ -124,6 +142,7 @@ const EN = {
     tryAgain: "Try again",
     backToForm: "Back to form",
     needName: "Enter your full name.",
+    needPassportIc: "Enter your passport or IC number.",
     needFactory: "Choose your factory.",
     needSign: "Please sign before submitting.",
     needConsent: "Tick the box to agree to the Privacy Notice.",
@@ -149,11 +168,12 @@ const MS: ToolboxText = {
     remembered: "Diisi daripada lawatan terakhir anda pada peranti ini.",
     forget: "Bukan anda? Kosongkan",
     toolboxType: "Jenis toolbox",
-    toolboxTypeHint: "Ditetapkan oleh OSHES. Tidak boleh diubah.",
     fullName: "Nama penuh",
-    passportNo: "No. pasport",
-    icNumber: "No. kad pengenalan",
-    optional: "Pilihan",
+    passportIc: "No. pasport / kad pengenalan",
+    sessionAt: "Tarikh & masa",
+    conductedBy: "Dikendalikan oleh",
+    notSet: "Belum ditetapkan",
+    lockedHint: "Ditetapkan oleh OSHES. Tidak boleh diubah.",
     factory: "Kilang",
     signature: "Tandatangan",
     tapToSign: "Tekan untuk tandatangan",
@@ -166,7 +186,7 @@ const MS: ToolboxText = {
     close: "Tutup",
     consent: "Saya bersetuju dengan Notis Privasi dan OSHES menyimpan rekod ini.",
     privacy: "Notis privasi",
-    memoryNote: "Nama, no. pasport dan no. kad pengenalan anda disimpan pada peranti ini untuk diisi semula. Hanya OSHES boleh melihat apa yang anda hantar.",
+    memoryNote: "Nama dan no. pasport / kad pengenalan anda disimpan pada peranti ini untuk diisi semula. Hanya OSHES boleh melihat apa yang anda hantar.",
     submit: "Hantar",
     submitting: "Sedang menghantar…",
     keepOpen: "Sila jangan tutup halaman ini.",
@@ -175,6 +195,7 @@ const MS: ToolboxText = {
     tryAgain: "Cuba lagi",
     backToForm: "Kembali ke borang",
     needName: "Masukkan nama penuh anda.",
+    needPassportIc: "Masukkan no. pasport atau kad pengenalan anda.",
     needFactory: "Pilih kilang anda.",
     needSign: "Sila tandatangan sebelum menghantar.",
     needConsent: "Tandakan kotak untuk bersetuju dengan Notis Privasi.",

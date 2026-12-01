@@ -25,7 +25,7 @@ interface ToolboxSetup {
   listTitle: string;
   formVersion: string;
   publishKey: string;
-  toolboxType: { name: string; nameMs: string } | null;
+  toolboxType: { name: string; nameMs: string; sessionAt?: string; conductedBy?: string } | null;
 }
 
 type LoadState = { kind: "loading" } | { kind: "ready"; setup: ToolboxSetup } | { kind: "missing" } | { kind: "failed" };
@@ -259,7 +259,8 @@ function Notice({ title, body, onRetry, retryLabel }: { title: string; body: str
 
 /**
  * The public Toolbox Form: no sign-in, submission only. Language is chosen
- * first; name, passport and IC are remembered on this device after a submit.
+ * first; name and passport / IC are remembered on this device after a submit.
+ * The toolbox type, session date/time and conductor are OSHES's, shown locked.
  */
 export default function ToolboxFormPage() {
   const [lang, setLang] = useState<ToolboxLang | null>(() => readLang());
@@ -267,8 +268,7 @@ export default function ToolboxFormPage() {
   const remembered = useRef<RememberedWorker | null>(readWorker());
   const [fromMemory, setFromMemory] = useState(Boolean(remembered.current));
   const [fullName, setFullName] = useState(remembered.current?.fullName ?? "");
-  const [passportNo, setPassportNo] = useState(remembered.current?.passportNo ?? "");
-  const [icNumber, setIcNumber] = useState(remembered.current?.icNumber ?? "");
+  const [passportIc, setPassportIc] = useState(remembered.current?.passportIc ?? "");
   const [factory, setFactory] = useState("");
   const [signature, setSignature] = useState("");
   const [consent, setConsent] = useState(false);
@@ -308,10 +308,13 @@ export default function ToolboxFormPage() {
 
   const { setup } = load;
   const typeName = setup.toolboxType ? (lang === "ms" ? setup.toolboxType.nameMs : setup.toolboxType.name) : "";
+  const sessionAt = setup.toolboxType?.sessionAt ? formatToolboxDateTime(setup.toolboxType.sessionAt) : "";
+  const conductedBy = setup.toolboxType?.conductedBy ?? "";
 
   const check = (): string[] => {
     const out: string[] = [];
     if (!fullName.trim()) out.push(text.needName);
+    if (!passportIc.trim()) out.push(text.needPassportIc);
     if (!factory) out.push(text.needFactory);
     if (!signature) out.push(text.needSign);
     if (!consent) out.push(text.needConsent);
@@ -334,8 +337,7 @@ export default function ToolboxFormPage() {
           publishKey: setup.publishKey || undefined,
           body: {
             [TOOLBOX_FIELDS.fullName]: fullName.trim(),
-            [TOOLBOX_FIELDS.passportNo]: passportNo.trim(),
-            [TOOLBOX_FIELDS.icNumber]: icNumber.trim(),
+            [TOOLBOX_FIELDS.passportIc]: passportIc.trim(),
             [TOOLBOX_FIELDS.factory]: factory,
             [TOOLBOX_FIELDS.toolboxType]: setup.toolboxType?.name ?? "",
             [TOOLBOX_FIELDS.signature]: signature,
@@ -349,7 +351,7 @@ export default function ToolboxFormPage() {
       });
       const reply = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(reply.error || `HTTP ${res.status}`);
-      const worker = { fullName: fullName.trim(), passportNo: passportNo.trim(), icNumber: icNumber.trim() };
+      const worker = { fullName: fullName.trim(), passportIc: passportIc.trim() };
       saveWorker(worker);
       setReceipt({ fullName: worker.fullName, factory, toolbox: typeName, at: new Date() });
       setPhase("idle");
@@ -360,6 +362,14 @@ export default function ToolboxFormPage() {
   };
 
   const fieldSx = { "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: "4px", minHeight: 46, fontFamily: FONT } } as const;
+  const lockedSx = { ...fieldSx, "& .MuiOutlinedInput-root": { ...fieldSx["& .MuiOutlinedInput-root"], bgcolor: "#eff2f5" } } as const;
+  const locked = (id: string, label: string, value: string) => (
+    <Stack spacing={0.75} sx={{ minWidth: 0 }}>
+      <Typography component="label" htmlFor={id} sx={labelSx}>{label}</Typography>
+      <TextField id={id} value={value || text.notSet} disabled fullWidth sx={lockedSx}
+        slotProps={{ input: { endAdornment: <Box component="span" aria-hidden="true" sx={{ color: "#6b7484" }}>🔒︎</Box> } }} />
+    </Stack>
+  );
 
   return (
     <Frame>
@@ -387,7 +397,7 @@ export default function ToolboxFormPage() {
             <Box
               component="button"
               type="button"
-              onClick={() => { saveWorker(null); setFullName(""); setPassportNo(""); setIcNumber(""); setFromMemory(false); }}
+              onClick={() => { saveWorker(null); setFullName(""); setPassportIc(""); setFromMemory(false); }}
               sx={{ background: "none", border: 0, p: 0, font: "inherit", color: CYAN, textDecoration: "underline", cursor: "pointer" }}
             >
               {text.forget}
@@ -395,11 +405,13 @@ export default function ToolboxFormPage() {
           </Box>
         )}
 
-        <Stack spacing={0.75}>
-          <Typography component="label" htmlFor="tb-type" sx={labelSx}>{text.toolboxType}</Typography>
-          <TextField id="tb-type" value={typeName} disabled fullWidth sx={{ ...fieldSx, "& .MuiOutlinedInput-root": { ...fieldSx["& .MuiOutlinedInput-root"], bgcolor: "#eff2f5" } }}
-            slotProps={{ input: { endAdornment: <Box component="span" aria-hidden="true" sx={{ color: "#6b7484" }}>🔒︎</Box> } }} />
-          <Typography sx={{ fontSize: 12, color: MUTED, fontFamily: FONT }}>{text.toolboxTypeHint}</Typography>
+        <Stack spacing={1.5}>
+          {locked("tb-type", text.toolboxType, typeName)}
+          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1.5 }}>
+            {locked("tb-session", text.sessionAt, sessionAt)}
+            {locked("tb-conductor", text.conductedBy, conductedBy)}
+          </Box>
+          <Typography sx={{ fontSize: 12, color: MUTED, fontFamily: FONT }}>{text.lockedHint}</Typography>
         </Stack>
 
         <Stack spacing={0.75}>
@@ -408,16 +420,11 @@ export default function ToolboxFormPage() {
             error={problems.includes(text.needName)} slotProps={{ htmlInput: { maxLength: 200 } }} />
         </Stack>
 
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1.5 }}>
-          <Stack spacing={0.75} sx={{ minWidth: 0 }}>
-            <Typography component="label" htmlFor="tb-pass" sx={labelSx}>{text.passportNo}</Typography>
-            <TextField id="tb-pass" value={passportNo} onChange={(e) => setPassportNo(e.target.value)} placeholder={text.optional} fullWidth sx={fieldSx} slotProps={{ htmlInput: { maxLength: 50 } }} />
-          </Stack>
-          <Stack spacing={0.75} sx={{ minWidth: 0 }}>
-            <Typography component="label" htmlFor="tb-ic" sx={labelSx}>{text.icNumber}</Typography>
-            <TextField id="tb-ic" value={icNumber} onChange={(e) => setIcNumber(e.target.value)} placeholder={text.optional} fullWidth sx={fieldSx} slotProps={{ htmlInput: { maxLength: 50 } }} />
-          </Stack>
-        </Box>
+        <Stack spacing={0.75}>
+          <Typography component="label" htmlFor="tb-pass" sx={labelSx}>{text.passportIc}<Required /></Typography>
+          <TextField id="tb-pass" value={passportIc} onChange={(e) => setPassportIc(e.target.value)} required fullWidth sx={fieldSx}
+            error={problems.includes(text.needPassportIc)} slotProps={{ htmlInput: { maxLength: 50 } }} />
+        </Stack>
 
         <Box component="fieldset" sx={{ border: 0, m: 0, p: 0 }}>
           <Typography component="legend" sx={{ ...labelSx, mb: 1, p: 0 }}>{text.factory}<Required /></Typography>

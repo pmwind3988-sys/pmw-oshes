@@ -9,7 +9,7 @@ import { usePortal } from "../../contexts/PortalContext";
 import { downloadCsv } from "../../utils/csv";
 import { malaysiaDateStamp } from "../../utils/malaysiaTime";
 import { paginate } from "../../utils/paginate";
-import { formatToolboxDateTime } from "../../utils/toolbox/config";
+import { formatToolboxDateTime, fromMytLocalInput, toMytLocalInput } from "../../utils/toolbox/config";
 import {
   addToolboxType, deleteToolboxType, ensureToolboxTypesList, fetchSignature, loadToolboxRows, loadToolboxTypes,
   readResponseAccess, restrictResponsesToOwners, setActiveToolboxType, updateToolboxType,
@@ -39,7 +39,7 @@ function rowMatches(row: ToolboxRow, q: string, type: string, factory: string): 
   if (type && row.toolboxType !== type) return false;
   if (factory && row.factory !== factory) return false;
   if (!q) return true;
-  const hay = `${row.fullName} ${row.passportNo} ${row.icNumber}`.toLowerCase();
+  const hay = `${row.fullName} ${row.passportIc} ${row.conductedBy}`.toLowerCase();
   return hay.includes(q.toLowerCase());
 }
 
@@ -131,7 +131,7 @@ function LogView({ token }: { token: () => Promise<string> }) {
   return (
     <Stack spacing={2}>
       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-        <TextField size="small" label="Search name, passport or IC" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} sx={{ flex: "1 1 240px" }} />
+        <TextField size="small" label="Search name, passport / IC or conductor" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} sx={{ flex: "1 1 240px" }} />
         <TextField select size="small" label="Toolbox type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} sx={{ minWidth: 180 }}>
           <MenuItem value="">All toolbox types</MenuItem>
           {types.map((t) => <MenuItem key={t} value={t}>{t}</MenuItem>)}
@@ -161,23 +161,24 @@ function LogView({ token }: { token: () => Promise<string> }) {
       {error && <Callout tone="warning">{error}</Callout>}
       <Widget bare>
         <Box sx={{ overflowX: "auto" }}>
-          <Box component="table" sx={{ width: "100%", minWidth: 860, borderCollapse: "collapse", fontSize: 14, "& th, & td": { textAlign: "left", px: 1.75, py: 1.25, borderTop: "1px solid", borderColor: "divider" }, "& th": { fontSize: 12, textTransform: "uppercase", letterSpacing: "0.06em", bgcolor: "action.hover", borderTop: 0 } }}>
+          <Box component="table" sx={{ width: "100%", minWidth: 980, borderCollapse: "collapse", fontSize: 14, "& th, & td": { textAlign: "left", px: 1.75, py: 1.25, borderTop: "1px solid", borderColor: "divider" }, "& th": { fontSize: 12, textTransform: "uppercase", letterSpacing: "0.06em", bgcolor: "action.hover", borderTop: 0 } }}>
             <thead>
-              <tr><th>Submitted</th><th>Full name</th><th>Passport no.</th><th>IC number</th><th>Factory</th><th>Toolbox type</th><th>Signature</th></tr>
+              <tr><th>Submitted</th><th>Full name</th><th>Passport / IC no.</th><th>Factory</th><th>Toolbox type</th><th>Date &amp; time</th><th>Conducted by</th><th>Signature</th></tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={7}><Stack direction="row" spacing={1} sx={{ alignItems: "center", py: 2 }}><CircularProgress size={18} /><span>Loading…</span></Stack></td></tr>
+                <tr><td colSpan={8}><Stack direction="row" spacing={1} sx={{ alignItems: "center", py: 2 }}><CircularProgress size={18} /><span>Loading…</span></Stack></td></tr>
               ) : shown.rows.length === 0 ? (
-                <tr><td colSpan={7}>No submissions in this range.</td></tr>
+                <tr><td colSpan={8}>No submissions in this range.</td></tr>
               ) : shown.rows.map((r) => (
                 <tr key={r.id}>
                   <td style={{ whiteSpace: "nowrap" }}>{formatToolboxDateTime(r.submittedAt)}</td>
                   <td style={{ fontWeight: 600 }}>{r.fullName}</td>
-                  <td>{r.passportNo || "—"}</td>
-                  <td>{r.icNumber || "—"}</td>
+                  <td>{r.passportIc || "—"}</td>
                   <td>{r.factory}</td>
                   <td>{r.toolboxType}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{r.sessionAt ? formatToolboxDateTime(r.sessionAt) : "—"}</td>
+                  <td>{r.conductedBy || "—"}</td>
                   <td><SignatureThumb url={r.signatureUrl} token={token} /></td>
                 </tr>
               ))}
@@ -187,6 +188,39 @@ function LogView({ token }: { token: () => Promise<string> }) {
       </Widget>
       <Pager total={filtered.length} page={page} size={size} onPage={setPage} onSize={(s) => { setSize(s); setPage(1); }} />
     </Stack>
+  );
+}
+
+/** Date/time and conductor of the toolbox on the public form, saved on its type. */
+function SessionPanel({ active, busy, onSave }: {
+  active: AdminToolboxType;
+  busy: boolean;
+  onSave: (patch: { sessionAt: string; conductedBy: string }) => void;
+}) {
+  const [when, setWhen] = useState(toMytLocalInput(active.sessionAt));
+  const [who, setWho] = useState(active.conductedBy);
+  const changed = when !== toMytLocalInput(active.sessionAt) || who.trim() !== active.conductedBy;
+  return (
+    <Widget title={`On the form now: ${active.name}`}>
+      <Stack spacing={1.5}>
+        <Typography color="text.secondary">
+          Workers see these locked and can’t change them. Every submission records them as they are when it’s sent.
+        </Typography>
+        {(!active.sessionAt || !active.conductedBy) && (
+          <Callout tone="warning">Set the date &amp; time and who conducts it — the form shows “Not set” until you do.</Callout>
+        )}
+        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.25, alignItems: "center" }}>
+          <TextField size="small" type="datetime-local" label="Date & time (Malaysia)" value={when} disabled={busy}
+            onChange={(e) => setWhen(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} sx={{ flex: "0 1 240px" }} />
+          <TextField size="small" label="Conducted by" value={who} disabled={busy} placeholder="Name"
+            onChange={(e) => setWho(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} sx={{ flex: "1 1 220px" }} />
+          <Button variant="contained" disabled={busy || !changed}
+            onClick={() => onSave({ sessionAt: fromMytLocalInput(when), conductedBy: who.trim() })}>
+            Save
+          </Button>
+        </Stack>
+      </Stack>
+    </Widget>
   );
 }
 
@@ -234,6 +268,10 @@ function TypesView({ token }: { token: () => Promise<string> }) {
         Pick the toolbox the public form logs. Workers see it locked and can’t change it. Renaming a type doesn’t change past submissions.
       </Typography>
       {!active && <Callout tone="warning">No toolbox type is chosen, so the public form is closed. Pick one below.</Callout>}
+      {active && (
+        <SessionPanel key={`${active.id}|${active.sessionAt}|${active.conductedBy}`} active={active} busy={busy}
+          onSave={(patch) => void run((tok) => updateToolboxType(tok, active.id, patch), "Date, time and conductor saved")} />
+      )}
       <Widget bare>
         {types.map((t) => (
           <Stack key={t.id} direction="row" sx={{ flexWrap: "wrap", gap: 1.25, alignItems: "center", px: 2, py: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
@@ -401,8 +439,12 @@ export default function ToolboxScreen() {
     let alive = true;
     void (async () => {
       try {
-        const exists = await masterRowExists(await token());
+        const t = await token();
+        const exists = await masterRowExists(t);
         if (alive) setFormExists(exists);
+        // Adds any column a newer version of the form writes (e.g. PassportIC,
+        // SessionAt, ConductedBy), so submissions don't fail after an update.
+        if (exists) await ensureToolboxResponseList(t).catch(() => undefined);
       } catch {
         if (alive) setFormExists(null);
       }
@@ -417,7 +459,7 @@ export default function ToolboxScreen() {
         {formExists === false && <SetupBanner token={token} onDone={() => setGeneration((g) => g + 1)} />}
         <Tabs value={view} onChange={(_, v: View) => setView(v)} sx={{ mb: 2 }}>
           <Tab value="log" label="Submissions" />
-          <Tab value="types" label="Toolbox types" />
+          <Tab value="types" label="Toolbox & session" />
           <Tab value="share" label="Link, poster & access" />
         </Tabs>
         {view === "log" && <LogView key={generation} token={token} />}

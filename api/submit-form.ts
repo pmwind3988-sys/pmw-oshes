@@ -1,5 +1,5 @@
 import { validateApiKey, setCorsHeaders } from "./_utils/auth.js";
-import { applyToolboxRules, isToolboxForm, readActiveToolboxType } from "./_utils/toolbox.js";
+import { TOOLBOX_SCHEMA_FIELDS, applyToolboxRules, isToolboxForm, readActiveToolboxType } from "./_utils/toolbox.js";
 import {
   getGraphToken,
   getSharePointToken,
@@ -1572,6 +1572,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     const schema = collectSubmissionSchema(surveyJson);
+    if (isToolboxForm(listTitle)) {
+      for (const field of TOOLBOX_SCHEMA_FIELDS) {
+        if (!schema.fields.some((f) => f.name === field.name)) schema.fields.push(field);
+      }
+    }
     const submission = await buildSubmissionFields(token, listTitle, formBody, formConfig, schema);
     uploadedFilesForCleanup = submission.uploadedFiles;
     const submissionBody = submission.fields;
