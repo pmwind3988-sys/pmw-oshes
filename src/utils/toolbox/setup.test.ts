@@ -11,6 +11,9 @@ describe("toolbox set-up", () => {
     const names = form.questions.map((q) => q.name).sort();
     expect(names).toEqual(Object.values(TOOLBOX_FIELDS).sort());
     expect(form.byName.get(TOOLBOX_FIELDS.fullName)?.required).toBe(true);
+    expect(form.byName.get(TOOLBOX_FIELDS.passportIc)?.required).toBe(true);
+    expect(form.byName.get(TOOLBOX_FIELDS.sessionAt)?.readOnly).toBe(true);
+    expect(form.byName.get(TOOLBOX_FIELDS.conductedBy)?.readOnly).toBe(true);
     expect(form.byName.get(TOOLBOX_FIELDS.factory)?.required).toBe(true);
     expect(form.byName.get(TOOLBOX_FIELDS.signature)?.required).toBe(true);
     expect(form.byName.get(TOOLBOX_FIELDS.toolboxType)?.readOnly).toBe(true);

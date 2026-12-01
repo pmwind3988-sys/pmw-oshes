@@ -39,9 +39,10 @@ export function toolboxSurveyJson(): Record<string, unknown> {
         name: "page1",
         elements: [
           { type: "text", name: f.toolboxType, title: "Toolbox type", readOnly: true, description: "Set by OSHES." },
+          { type: "text", name: f.sessionAt, title: "Date & time", inputType: "datetime-local", readOnly: true, description: "Set by OSHES." },
+          { type: "text", name: f.conductedBy, title: "Conducted by", readOnly: true, startWithNewLine: false, description: "Set by OSHES." },
           { type: "text", name: f.fullName, title: "Full name", isRequired: true },
-          { type: "text", name: f.passportNo, title: "Passport no." },
-          { type: "text", name: f.icNumber, title: "IC number", startWithNewLine: false },
+          { type: "text", name: f.passportIc, title: "Passport / IC no.", isRequired: true },
           { type: "dropdown", name: f.factory, title: "Factory", isRequired: true, choices: [...TOOLBOX_FACTORIES] },
           { type: "signaturepad", name: f.signature, title: "Signature", isRequired: true },
         ],
@@ -73,10 +74,11 @@ export function toolboxResponseColumns(): SpColumnSpec[] {
   const f = TOOLBOX_FIELDS;
   return [
     { n: f.fullName, k: SP_FIELD_KIND.text },
-    { n: f.passportNo, k: SP_FIELD_KIND.text },
-    { n: f.icNumber, k: SP_FIELD_KIND.text },
+    { n: f.passportIc, k: SP_FIELD_KIND.text },
     { n: f.factory, k: SP_FIELD_KIND.choice, choices: [...TOOLBOX_FACTORIES] },
     { n: f.toolboxType, k: SP_FIELD_KIND.text },
+    { n: f.sessionAt, k: SP_FIELD_KIND.dateTime },
+    { n: f.conductedBy, k: SP_FIELD_KIND.text },
     // A URL column: the server stores the signature picture and links it here.
     { n: f.signature, k: SP_FIELD_KIND.image },
     ...TOOLBOX_CORE_COLUMNS,

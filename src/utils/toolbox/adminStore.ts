@@ -3,7 +3,7 @@
  * Runs in the browser with the signed-in admin's SharePoint token.
  */
 import { SP_FIELD_KIND, ensureListSchema, spDelete, spGet, spPatch, spPost, type SpListSchema } from "../formBuilderSP";
-import { TOOLBOX_FIELDS, TOOLBOX_FORM_TITLE, TOOLBOX_TYPES_LIST } from "./config";
+import { TOOLBOX_FIELDS, TOOLBOX_FORM_TITLE, TOOLBOX_LEGACY_FIELDS, TOOLBOX_TYPES_LIST } from "./config";
 
 const SP_SITE_URL = (import.meta.env.VITE_SP_SITE_URL as string || "").replace(/\/$/, "");
 const MAX_PAGES = 50;
@@ -17,16 +17,20 @@ export interface AdminToolboxType {
   nameMs: string;
   active: boolean;
   sortOrder: number;
+  /** ISO instant of the session, or "" when not set. */
+  sessionAt: string;
+  conductedBy: string;
 }
 
 export interface ToolboxRow {
   id: string;
   submittedAt: string;
   fullName: string;
-  passportNo: string;
-  icNumber: string;
+  passportIc: string;
   factory: string;
   toolboxType: string;
+  sessionAt: string;
+  conductedBy: string;
   signatureUrl: string;
 }
 
@@ -37,6 +41,8 @@ export const TOOLBOX_TYPES_SCHEMA: SpListSchema = {
     { n: "NameMs", k: SP_FIELD_KIND.text },
     { n: "Active", k: SP_FIELD_KIND.text },
     { n: "SortOrder", k: SP_FIELD_KIND.number },
+    { n: "SessionAt", k: SP_FIELD_KIND.dateTime },
+    { n: "ConductedBy", k: SP_FIELD_KIND.text },
   ],
 };
 
@@ -58,7 +64,7 @@ async function readAll(token: string, firstUrl: string): Promise<Record<string, 
 }
 
 export async function loadToolboxTypes(token: string): Promise<AdminToolboxType[]> {
-  const rows = await readAll(token, `${listUrl(TOOLBOX_TYPES_LIST)}/items?$select=Id,Title,NameMs,Active,SortOrder&$top=500`);
+  const rows = await readAll(token, `${listUrl(TOOLBOX_TYPES_LIST)}/items?$select=Id,Title,NameMs,Active,SortOrder,SessionAt,ConductedBy&$top=500`);
   return rows
     .map((r) => ({
       id: str(r.Id),
@@ -66,6 +72,8 @@ export async function loadToolboxTypes(token: string): Promise<AdminToolboxType[
       nameMs: str(r.NameMs),
       active: str(r.Active).toLowerCase() === "yes",
       sortOrder: Number(r.SortOrder) || 0,
+      sessionAt: str(r.SessionAt),
+      conductedBy: str(r.ConductedBy),
     }))
     .sort((a, b) => a.sortOrder - b.sortOrder || Number(a.id) - Number(b.id));
 }
@@ -74,10 +82,16 @@ export async function addToolboxType(token: string, name: string, nameMs: string
   await spPost(token, `${listUrl(TOOLBOX_TYPES_LIST)}/items`, { Title: name, NameMs: nameMs, Active: "no", SortOrder: sortOrder });
 }
 
-export async function updateToolboxType(token: string, id: string, patch: Partial<Pick<AdminToolboxType, "name" | "nameMs">>): Promise<void> {
+export async function updateToolboxType(
+  token: string,
+  id: string,
+  patch: Partial<Pick<AdminToolboxType, "name" | "nameMs" | "sessionAt" | "conductedBy">>,
+): Promise<void> {
   const body: Record<string, unknown> = {};
   if (patch.name !== undefined) body.Title = patch.name;
   if (patch.nameMs !== undefined) body.NameMs = patch.nameMs;
+  if (patch.sessionAt !== undefined) body.SessionAt = patch.sessionAt || null;
+  if (patch.conductedBy !== undefined) body.ConductedBy = patch.conductedBy;
   await spPatch(token, `${listUrl(TOOLBOX_TYPES_LIST)}/items(${Number(id)})`, body);
 }
 
@@ -115,6 +129,13 @@ export function signatureUrlOf(value: unknown): string {
   return text.split(",")[0].trim();
 }
 
+/** The Passport / IC answer; rows from before it was one answer show both old ones. */
+export function passportIcOf(r: Record<string, unknown>): string {
+  const combined = str(r[TOOLBOX_FIELDS.passportIc]).trim();
+  if (combined) return combined;
+  return [r[TOOLBOX_LEGACY_FIELDS.passportNo], r[TOOLBOX_LEGACY_FIELDS.icNumber]].map((v) => str(v).trim()).filter(Boolean).join(" / ");
+}
+
 /** Submissions between two instants (ISO), newest first. */
 export async function loadToolboxRows(token: string, fromIso: string, toIso: string): Promise<ToolboxRow[]> {
   const f = TOOLBOX_FIELDS;
@@ -125,10 +146,11 @@ export async function loadToolboxRows(token: string, fromIso: string, toIso: str
     id: str(r.Id),
     submittedAt: str(r.Created),
     fullName: str(r[f.fullName]),
-    passportNo: str(r[f.passportNo]),
-    icNumber: str(r[f.icNumber]),
+    passportIc: passportIcOf(r),
     factory: str(r[f.factory]),
     toolboxType: str(r[f.toolboxType]),
+    sessionAt: str(r[f.sessionAt]),
+    conductedBy: str(r[f.conductedBy]),
     signatureUrl: signatureUrlOf(r[f.signature]),
   }));
 }

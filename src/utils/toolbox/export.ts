@@ -8,12 +8,13 @@ import { formatToolboxDateTime } from "./config";
 import type { ToolboxRow } from "./adminStore";
 
 export const TOOLBOX_EXPORT_COLUMNS = [
-  "Submitted", "Full name", "Passport no.", "IC number", "Factory", "Toolbox type", "Signature",
+  "Submitted", "Full name", "Passport / IC no.", "Factory", "Toolbox type", "Date & time", "Conducted by", "Signature",
 ] as const;
 
 function cells(row: ToolboxRow): string[] {
   return [
-    formatToolboxDateTime(row.submittedAt), row.fullName, row.passportNo, row.icNumber, row.factory, row.toolboxType, row.signatureUrl,
+    formatToolboxDateTime(row.submittedAt), row.fullName, row.passportIc, row.factory, row.toolboxType,
+    row.sessionAt ? formatToolboxDateTime(row.sessionAt) : "", row.conductedBy, row.signatureUrl,
   ];
 }
 
@@ -53,7 +54,7 @@ export async function toolboxXlsx(
     headerRow: true,
     style: { theme: "TableStyleMedium2", showRowStripes: true },
     columns: TOOLBOX_EXPORT_COLUMNS.map((name) => ({ name, filterButton: true })),
-    rows: rows.map((r) => [...cells(r).slice(0, 6), ""]),
+    rows: rows.map((r) => [...cells(r).slice(0, -1), ""]),
   });
 
   columnWidths(rows).forEach((width, i) => { sheet.getColumn(i + 1).width = width; });
