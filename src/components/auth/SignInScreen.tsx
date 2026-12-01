@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { DEV_ROLE_OPTIONS, isDevRoleSwitchEnabled, readDevRole, writeDevRole } from "../../utils/devRoleOverride";
-import { setStoredAuthDecision } from "../../utils/authDecision";
 import type { PortalRole } from "../../types";
 import Logo from "../Logo";
 import Mascot from "../simple/Mascot";
@@ -47,7 +46,7 @@ export function SignInPage({
 }: {
   onSignIn: () => void;
   secondaryAction?: { label: string; onClick: () => void };
-  smallPrint: string;
+  smallPrint?: string;
   children?: ReactNode;
 }) {
   return (
@@ -120,7 +119,7 @@ export function SignInPage({
             </Button>
           )}
 
-          <Typography sx={{ fontSize: 14, lineHeight: 1.5, color: "text.secondary" }}>{smallPrint}</Typography>
+          {smallPrint && <Typography sx={{ fontSize: 14, lineHeight: 1.5, color: "text.secondary" }}>{smallPrint}</Typography>}
           <Box
             component="a"
             href="/privacy"
@@ -146,20 +145,10 @@ export default function SignInScreen({ onLogin }: SignInScreenProps) {
     setDevRole(next);
   };
 
-  // The guest path is decided at start-up from the stored choice, so record it and reload.
-  const continueWithoutSignIn = () => {
-    setStoredAuthDecision("guest");
-    window.location.reload();
-  };
-
   const currentRole = DEV_ROLE_OPTIONS.find((option) => option.role === devRole) ?? null;
 
   return (
-    <SignInPage
-      onSignIn={onLogin}
-      secondaryAction={{ label: "Continue without signing in", onClick: continueWithoutSignIn }}
-      smallPrint="Without signing in you can file public forms and track one by its reference no."
-    >
+    <SignInPage onSignIn={onLogin}>
       {showDevRoles && (
         <Box sx={{ p: 2, borderRadius: radius.lg, bgcolor: "background.paper" }}>
           <Typography sx={{ fontSize: 14, fontWeight: 700, mb: 1 }}>Preview as (dev only)</Typography>
