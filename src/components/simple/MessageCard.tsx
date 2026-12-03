@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Box, Button, Typography } from "@mui/material";
 import Mascot, { type MascotMood } from "./Mascot";
+import Logo from "../Logo";
 import { radius } from "../../theme/surfaces";
 
 export interface MessageAction {
@@ -25,6 +26,7 @@ export function MessageCard({
   details,
   fullPage = true,
   role,
+  showLogo = false,
 }: {
   mood: MascotMood;
   title: string;
@@ -35,6 +37,8 @@ export function MessageCard({
   fullPage?: boolean;
   /** "alert" for failures, "status" for neutral notices; announced to screen readers. */
   role?: "alert" | "status";
+  /** Show the company logo, centred, above the picture. */
+  showLogo?: boolean;
 }) {
   const [showDetails, setShowDetails] = useState(false);
 
@@ -51,6 +55,11 @@ export function MessageCard({
         textAlign: "center",
       }}
     >
+      {showLogo && (
+        <Box sx={{ display: "flex", justifyContent: "center", mb: 1 }}>
+          <Logo size={{ xs: 72, sm: 88 }} />
+        </Box>
+      )}
       <Box sx={{ display: "flex", justifyContent: "center" }}>
         <Mascot mood={mood} />
       </Box>

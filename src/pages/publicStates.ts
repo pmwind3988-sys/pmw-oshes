@@ -7,7 +7,7 @@ import type { MascotMood } from "../components/simple/Mascot";
  */
 
 /** A button the page knows how to wire up. The page supplies the handlers. */
-export type StateAction = "tryAgain" | "backHome" | "signIn" | "report";
+export type StateAction = "tryAgain" | "backHome" | "signIn";
 
 export interface StateButton {
   action: StateAction;
@@ -69,10 +69,9 @@ const FORM_STATES: Record<PublicStateKind, FormState> = {
   signIn: {
     mood: "locked",
     title: "Sign in to open this form",
-    body: "This form is for PMW staff only. Sign in with your work account to continue.",
+    body: "This form is for organization staff only. Sign in with your work account to continue.",
     role: "status",
     primary: { action: "signIn", label: "Sign in with Microsoft 365" },
-    secondary: { action: "report", label: "Report something without signing in" },
   },
 };
 

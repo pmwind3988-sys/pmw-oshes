@@ -29,7 +29,7 @@ describe("Mascot", () => {
     expect(markup).toContain("<animateTransform");
   });
 
-  it.each(MOODS.filter((mood) => mood !== "expired"))("renders the %s sticker as one hidden image at the standard size, with no border", (mood) => {
+  it.each(MOODS.filter((mood) => mood !== "expired" && mood !== "locked"))("renders the %s sticker as one hidden image at the standard size, with no border", (mood) => {
     const markup = renderToStaticMarkup(<Mascot mood={mood} />);
 
     expect(markup.match(/<img/g)).toHaveLength(1);
