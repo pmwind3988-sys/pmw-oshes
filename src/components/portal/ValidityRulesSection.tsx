@@ -5,6 +5,7 @@ import { usePortal } from "../../contexts/PortalContext";
 import { ensureColumns } from "../../utils/formBuilderSP";
 import { radius } from "../../theme/surfaces";
 import {
+  parseValidityRule,
   serializeValidityRule,
   VALIDITY_RULE_COLUMN,
   type ValidityRule,
@@ -50,7 +51,7 @@ export function formQuestions(json: SurveyJson | null | undefined): Question[] {
  * builder never writes, so republishing the form keeps it.
  */
 export default function ValidityRulesSection() {
-  const { catalogue, surveyJsonByForm, spClient, toast, refresh } = usePortal();
+  const { catalogue, surveyJsonByForm, spClient, toast, updateCatalogue } = usePortal();
   const forms = useMemo(() => catalogue.filter((entry) => entry.hasWorkflow), [catalogue]);
   const [picked, setPicked] = useState("");
   const form = forms.find((entry) => entry.listTitle === picked) ?? forms[0];
@@ -83,8 +84,10 @@ export default function ValidityRulesSection() {
         delete next[form.listTitle];
         return next;
       });
+      // Applied in place, so every record re-reads its expiry at once and the
+      // admin stays on this page. A full refresh reloads the portal onto Home.
+      updateCatalogue(form.listTitle, { validityRule: rule ? parseValidityRule(rule) : null });
       toast(rule ? `Validity saved for ${form.name}.` : `Validity removed from ${form.name}.`);
-      refresh();
     } catch {
       toast("Could not save the validity rule. Check you are an OSHES admin and try again.");
     } finally {
