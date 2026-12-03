@@ -72,3 +72,54 @@ describe("applyFactoryAddress", () => {
     vi.doUnmock("./formBuilderSP");
   });
 });
+
+describe("restrictFactoryAddressList", () => {
+  async function run(unique: boolean, groups: Record<string, number | undefined>) {
+    vi.resetModules();
+    const posts: string[] = [];
+    vi.doMock("./formBuilderSP", () => ({
+      spGet: async (_token: string, url: string) => {
+        if (url.includes("HasUniqueRoleAssignments")) return { HasUniqueRoleAssignments: unique };
+        const key = Object.keys(groups).find((name) => url.includes(name));
+        if (!key || groups[key] === undefined) throw new Error("404");
+        return { Id: groups[key] };
+      },
+      spPost: async (_token: string, url: string) => { posts.push(url); return {}; },
+    }));
+    const { restrictFactoryAddressList } = await import("./factoryAddresses");
+    try {
+      await restrictFactoryAddressList("token", "OSHES Admins");
+      return { posts, error: null as Error | null };
+    } catch (error) {
+      return { posts, error: error as Error };
+    } finally {
+      vi.doUnmock("./formBuilderSP");
+    }
+  }
+
+  it("gives admins and owners edit access and everyone else read only", async () => {
+    const { posts, error } = await run(false, {
+      "getbyname": 10, associatedownergroup: 3, associatedmembergroup: 5, associatedvisitorgroup: 4,
+    });
+    expect(error).toBeNull();
+    expect(posts[0]).toContain("breakroleinheritance(copyRoleAssignments=false");
+    expect(posts.slice(1)).toEqual([
+      expect.stringContaining("principalid=10,roledefid=1073741829"),
+      expect.stringContaining("principalid=3,roledefid=1073741829"),
+      expect.stringContaining("principalid=5,roledefid=1073741826"),
+      expect.stringContaining("principalid=4,roledefid=1073741826"),
+    ]);
+  });
+
+  it("leaves a list that already has its own permissions alone", async () => {
+    const { posts, error } = await run(true, {});
+    expect(error).toBeNull();
+    expect(posts).toEqual([]);
+  });
+
+  it("refuses, changing nothing, when the admin group cannot be found", async () => {
+    const { posts, error } = await run(false, { associatedownergroup: 3 });
+    expect(error?.message).toMatch(/admin group/);
+    expect(posts).toEqual([]);
+  });
+});
