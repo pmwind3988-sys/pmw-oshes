@@ -45,6 +45,15 @@ function write(formId: string, store: Store): void {
   }
 }
 
+/**
+ * Only the Permit To Work remembers answers: the form a supervisor fills over
+ * and over with the same contractors. Recognised the way the portal does, by
+ * its name or its PTW code / slug.
+ */
+export function isPermitToWorkForm(...names: (string | undefined | null)[]): boolean {
+  return names.some((n) => !!n && (/permit\s*to\s*work/i.test(n) || /^ptw([^a-z]|$)/i.test(n.trim())));
+}
+
 export function isRememberable(name: string, title = ""): boolean {
   return !SENSITIVE.test(name.replace(/[_.]/g, " ")) && !SENSITIVE.test(title);
 }
