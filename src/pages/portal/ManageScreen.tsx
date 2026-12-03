@@ -4,6 +4,7 @@ import ManageLayout from "../../components/portal/ManageLayout";
 import TestRunLauncher from "../../components/builder/TestRunLauncher";
 import TestRunPanel from "../../components/builder/TestRunPanel";
 import ValidityRulesSection from "../../components/portal/ValidityRulesSection";
+import CcSubmitterSection from "../../components/portal/CcSubmitterSection";
 import { DataCell, DataRow, DataTable, PageHeader, Widget, WidgetEmpty } from "../../components/Widget";
 import { usePortal } from "../../contexts/PortalContext";
 import { toneColors, statusTone, type StatusTone } from "../../utils/portalWork";
@@ -199,9 +200,10 @@ export default function ManageScreen() {
   const { manageView, canRunTestRuns, access } = usePortal();
   const testing = manageView === "tests" && canRunTestRuns;
   const validity = manageView === "validity" && access.isAdmin;
+  const cc = manageView === "cc" && access.isAdmin;
   return (
-    <ManageLayout active={testing ? "tests" : validity ? "validity" : "overview"}>
-      {testing ? <TestRunsSection /> : validity ? <ValidityRulesSection /> : <OverviewSection />}
+    <ManageLayout active={testing ? "tests" : validity ? "validity" : cc ? "cc" : "overview"}>
+      {testing ? <TestRunsSection /> : validity ? <ValidityRulesSection /> : cc ? <CcSubmitterSection /> : <OverviewSection />}
     </ManageLayout>
   );
 }

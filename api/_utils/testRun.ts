@@ -118,7 +118,7 @@ function escapeHtml(value: string): string {
  * thing a test run tells a builder, and it is the part a redirect would
  * otherwise destroy.
  */
-export function redirectTestMessage<T extends { to: string | string[]; subject: string; body: string }>(
+export function redirectTestMessage<T extends { to: string | string[]; cc?: string[]; subject: string; body: string }>(
   message: T,
   redirect: TestRunRedirect,
 ): T {
@@ -127,11 +127,14 @@ export function redirectTestMessage<T extends { to: string | string[]; subject: 
     `<div style="border:2px solid #b91c1c;background:#fef2f2;color:#7f1d1d;padding:12px;margin:0 0 16px;border-radius:6px;font-family:sans-serif">` +
     `<strong>TEST RUN — this is not a real submission.</strong><br>` +
     `In production this email would have gone to: ${intended.map((entry) => escapeHtml(entry)).join(", ") || "nobody"}.` +
+    (message.cc?.length ? `<br>CC: ${message.cc.map((entry) => escapeHtml(entry)).join(", ")}.` : "") +
     `</div>`;
 
   return {
     ...message,
     to: redirect.testEmail,
+    // A rehearsal must not copy a real person either.
+    cc: undefined,
     subject: message.subject.startsWith(TEST_SUBJECT_PREFIX)
       ? message.subject
       : `${TEST_SUBJECT_PREFIX}${message.subject}`,

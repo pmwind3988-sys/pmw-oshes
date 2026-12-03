@@ -11,6 +11,7 @@ import {
 import { REFERENCE_NO_FIELD } from "./_utils/referenceNumber.js";
 import { denyLayerItemAccess } from "./_utils/layerItemAccess.js";
 import { parseValidityRule, VALIDITY_RULE_COLUMN } from "./_utils/permitValidity.js";
+import { ccForLayerEmail, CC_SUBMITTER_COLUMN, parseCcSubmitter } from "./_utils/ccSubmitter.js";
 import { findReviewFile, REVIEW_FILE_MAX_BYTES, reviewFileContentType, reviewFileName } from "./_utils/reviewFiles.js";
 import { linkTokenField, mintLinkToken, readLinkToken } from "./_utils/linkToken.js";
 import { reissueReviewLink } from "./_utils/linkReissue.js";
@@ -932,10 +933,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             + (nextLinkToken ? `&k=${encodeURIComponent(nextLinkToken)}` : "")
           : `${appBaseUrl}/eval/${encodeURIComponent(formSlug)}/${safeResponseItemId}/${nextLayerNumber}`;
         const submittedAt = String(responseItem.fields.Created || "");
+        // Layer 2 only: the person who submitted is copied, when the form has it switched on.
+        const cc = ccForLayerEmail({
+          enabled: parseCcSubmitter(formConfig?.[CC_SUBMITTER_COLUMN]),
+          layer: nextLayerNumber,
+          submittedBy: responseItem.fields.SubmittedBy,
+          recipients,
+        });
         try {
           await scheduleOrDeliverWorkflowEmail(
             graphToken,
-            buildWorkflowActionEmail({
+            {
+              ...buildWorkflowActionEmail({
               formTitle,
               submittedBy: String(responseItem.fields.SubmittedBy || "Public respondent"),
               responseItemId: safeResponseItemId,
@@ -947,7 +956,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
               authMode: isPublicNextLayer ? "public" : "365",
               submittedAt,
               referenceNo: String(responseItem.fields[REFERENCE_NO_FIELD] || ""),
-            }),
+              }),
+              ...(cc.length ? { cc } : {}),
+            },
             {
               listTitle: responseListName,
               responseItemId: responseItem.id,

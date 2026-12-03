@@ -110,7 +110,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           try {
             await deliverWorkflowEmail(
               token,
-              buildWorkflowActionEmail({
+              withCc(buildWorkflowActionEmail({
                 formTitle,
                 submittedBy: entry.submittedBy,
                 responseItemId: item.id,
@@ -124,7 +124,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 authMode: entry.authMode,
                 referenceNo: String(item.fields[REFERENCE_NO_FIELD] || ""),
                 submittedAt: entry.submittedAt,
-              }),
+              }), entry.cc),
               {
                 listTitle: formTitle,
                 responseItemId: item.id,
@@ -151,4 +151,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     logError("api:workflow-email-cron", "Scheduled workflow email run failed", error);
     return res.status(500).json({ error: "Internal server error. Please try again." });
   }
+}
+
+/** Puts back the CC a scheduled entry was saved with. */
+function withCc<T extends { cc?: string[] }>(message: T, cc: string[] | undefined): T {
+  return cc?.length ? { ...message, cc } : message;
 }

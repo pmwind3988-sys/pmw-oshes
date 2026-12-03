@@ -41,6 +41,8 @@ export interface WorkflowEmailScheduleEntry {
   /** Optional — entries persisted before this field existed infer it from the link shape. */
   authMode?: WorkflowLayerAuthMode;
   submittedAt?: string;
+  /** CC addresses, kept so a scheduled email still copies the submitter when it goes out. */
+  cc?: string[];
 }
 
 export type WorkflowEmailScheduleLog = Record<string, WorkflowEmailScheduleEntry>;
@@ -55,6 +57,8 @@ interface WorkflowEmailAttempt {
 
 export interface WorkflowEmailMessage {
   to: string | string[];
+  /** Copied in, never asked to act. Today only the submitter on layer 2: see ccSubmitter.ts. */
+  cc?: string[];
   subject: string;
   body: string;
   attachments?: WorkflowEmailAttachment[];
@@ -258,6 +262,9 @@ export async function sendGraphEmail(
           toRecipients: recipients.map((recipient) => ({
             emailAddress: { address: recipient },
           })),
+          ...(message.cc?.length ? {
+            ccRecipients: message.cc.map((address) => ({ emailAddress: { address } })),
+          } : {}),
           ...(message.attachments?.length ? {
             attachments: message.attachments.map((attachment) => ({
               "@odata.type": "#microsoft.graph.fileAttachment",
@@ -393,6 +400,7 @@ export async function scheduleOrDeliverWorkflowEmail(
     ...details,
     layer: context.layer,
     recipient,
+    ...(message.cc?.length ? { cc: message.cc } : {}),
     dueAt: resolveWorkflowEmailDueAt(config, now),
     status: "scheduled",
     updatedAt: now.toISOString(),
