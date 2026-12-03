@@ -1,12 +1,11 @@
 /**
  * pdfStyle.ts — which of the two printed layouts a PDF is drawn with.
  *
- * "classic" is the layout every stored and downloaded PDF has always had, and
- * stays the default everywhere: submissions, approvals and the automatic
- * rebuilds never change their look on their own. "soft" is the redesigned
- * permit layout (summary card, journey strip, sign-off cards, page footers and
- * a QR code to the live record). An administrator picks it per download or
- * rebuild from the record drawer.
+ * "soft" is the redesigned layout (summary card, journey strip, sign-off
+ * cards, page footers and a QR code to the live record) and is the default
+ * everywhere: submissions, approvals, automatic rebuilds and downloads.
+ * "classic" is the original layout, still offered per download or rebuild
+ * from the record page.
  */
 import type { ReactElement } from "react";
 import type { PdfFormData } from "./FormPdfDocument";
@@ -14,10 +13,10 @@ import { appBaseUrl } from "../config/appBaseUrl";
 
 export type PdfStyle = "classic" | "soft";
 
-export const DEFAULT_PDF_STYLE: PdfStyle = "classic";
+export const DEFAULT_PDF_STYLE: PdfStyle = "soft";
 
 export const PDF_STYLE_LABELS: Record<PdfStyle, { title: string; detail: string }> = {
-  classic: { title: "Classic design", detail: "The layout every PDF has used so far" },
+  classic: { title: "Classic design", detail: "The original layout" },
   soft: { title: "New design", detail: "Summary card, sign-off cards, page numbers and a QR code to the live record" },
 };
 

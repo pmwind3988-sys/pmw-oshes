@@ -263,10 +263,10 @@ export async function generateAndStorePdf(
   }
 
   await hydratePdfImages(token, data);
-  // Classic unless an administrator asked for the new design for this rebuild.
+  // The default design unless an administrator picked the other one for this rebuild.
   const style = options.style ?? DEFAULT_PDF_STYLE;
   await preparePdfStyle(data, style);
-  const renderDocument = style === DEFAULT_PDF_STYLE ? FormPdfDocument : await pdfDocumentFor(style);
+  const renderDocument = style === "classic" ? FormPdfDocument : await pdfDocumentFor(style);
 
   const blob = await Promise.race([
     pdf(renderDocument(data)).toBlob(),
