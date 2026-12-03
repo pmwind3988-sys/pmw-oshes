@@ -780,8 +780,10 @@ function RecordView({ record }: { record: PortalRecord }) {
               {record.hasWorkflow && !record.done && (
                 <>
                   <Box component="dt" sx={DT_SX}>Waiting on</Box>
-                  <Box component="dd" sx={{ m: 0, fontWeight: 700 }}>
-                    {record.returned
+                  <Box component="dd" sx={{ m: 0, fontWeight: 700, color: record.expired ? "error.main" : undefined }}>
+                    {record.expired
+                      ? `Expired — layer ${record.at + 1} was not signed`
+                      : record.returned
                       ? waitingOnForReturned(record, email)
                       : isMyLayer
                         ? "You"
