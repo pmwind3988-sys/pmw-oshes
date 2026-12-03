@@ -81,6 +81,15 @@ describe("test-run redirect", () => {
     expect(out.to).toBe("tester@pmw-group.com");
   });
 
+  it("drops the CC so a rehearsal never copies the real submitter", () => {
+    const out = redirectTestMessage(
+      { to: "l2@pmw-group.com", cc: ["supervisor@pmw-group.com"], subject: "s", body: "b" },
+      redirect,
+    );
+    expect(out.cc).toBeUndefined();
+    expect(out.body).toContain("CC: supervisor@pmw-group.com");
+  });
+
   it("marks the subject so a test mail is never mistaken for a real one", () => {
     const out = redirectTestMessage({ to: "a@b.com", subject: "Approval needed", body: "b" }, redirect);
     expect(out.subject).toBe(`${TEST_SUBJECT_PREFIX}Approval needed`);

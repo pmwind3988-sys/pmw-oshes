@@ -52,7 +52,7 @@ export type SubsScope = "all" | "mine" | "needs";
 export type FiledScope = "today" | "7d" | "30d";
 
 /** The sections of Manage: its overview, or the test-run tools. */
-export type ManageView = "overview" | "tests" | "validity";
+export type ManageView = "overview" | "tests" | "validity" | "cc";
 
 /** One of the three top-level destinations in the portal's navigation. */
 export interface PortalTab {
