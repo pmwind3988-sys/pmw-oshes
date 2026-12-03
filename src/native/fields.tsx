@@ -25,6 +25,7 @@ import { createPortal } from "react-dom";
 import DOMPurify from "dompurify";
 import type { NativeChoice, NativeElement, NativeRateStep } from "./schema";
 import { formatNumber } from "./expression";
+import { isRememberable, matchSuggestions, useRememberedAnswers } from "./rememberedAnswers";
 
 export interface ControlProps {
   element: NativeElement;
@@ -123,7 +124,44 @@ export function applyAutocapitalize(mode: string, text: string): string {
   }
 }
 
-export function TextControl({ element, value, onChange, disabled, invalid, controlId }: ControlProps) {
+/** Tap-to-fill chips for answers this device remembers from earlier sends. */
+function RememberedChips({ element, value, onChange, disabled }: ControlProps) {
+  const remembered = useRememberedAnswers();
+  if (!remembered || disabled || element.inputType !== "text" || !isRememberable(element.name, element.title)) return null;
+  const chips = matchSuggestions(remembered.suggestions(element.name), value == null ? "" : String(value));
+  if (chips.length === 0) return null;
+  return (
+    <div className="nf-remembered" role="group" aria-label="Earlier answers on this device">
+      {chips.map((chip) => (
+        <span className="nf-remembered-chip" key={chip}>
+          <button type="button" className="nf-remembered-fill" onClick={() => onChange(chip)}>
+            {chip}
+          </button>
+          <button
+            type="button"
+            className="nf-remembered-forget"
+            aria-label={`Forget ${chip}`}
+            title="Forget on this device"
+            onClick={() => remembered.forget(element.name, chip)}
+          >
+            {"×"}
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function TextControl(props: ControlProps) {
+  return (
+    <>
+      <TextInput {...props} />
+      <RememberedChips {...props} />
+    </>
+  );
+}
+
+function TextInput({ element, value, onChange, disabled, invalid, controlId }: ControlProps) {
   // A date input takes its bounds as date strings; every other input takes the
   // numeric pair. Handing a number to the first, or a date to the second, is
   // silently ignored by the browser, so they cannot share one attribute.
@@ -862,8 +900,16 @@ export function SignatureControl({ element, value, onChange, disabled, invalid, 
 
 type TableRow = Record<string, unknown>;
 
-export function TableControl({ element, value, onChange, disabled }: ControlProps) {
+export function TableControl({ element, value, onChange, disabled, controlId }: ControlProps) {
   const columns = element.columns;
+  // Remembered cell answers ride on the browser's own suggestion list.
+  const remembered = useRememberedAnswers();
+  const listFor = (column: (typeof columns)[number]) =>
+    remembered && column.cellType === "text" && isRememberable(column.name, column.title)
+      ? remembered.suggestions(`${element.name}.${column.name}`)
+      : [];
+  const listId = (column: (typeof columns)[number]) =>
+    listFor(column).length ? `${controlId}-${column.name}-remembered` : undefined;
   const minRows = Math.max(0, element.minRows);
   const maxRows = element.maxRows > 0 ? element.maxRows : Infinity;
 
@@ -931,6 +977,7 @@ export function TableControl({ element, value, onChange, disabled }: ControlProp
                     ) : (
                       <input
                         className="nf-input"
+                        list={listId(column)}
                         type={column.cellType === "number" ? "number" : column.cellType === "date" ? "date" : "text"}
                         value={row[column.name] === undefined ? "" : String(row[column.name])}
                         disabled={disabled}
@@ -957,6 +1004,16 @@ export function TableControl({ element, value, onChange, disabled }: ControlProp
             ))}
           </tbody>
         </table>
+        {!disabled &&
+          columns.map((column) =>
+            listId(column) ? (
+              <datalist key={column.name} id={listId(column)}>
+                {listFor(column).map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+            ) : null,
+          )}
       </div>
       {!disabled && (
         <div className="nf-table-foot">
