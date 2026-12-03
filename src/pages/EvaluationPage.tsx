@@ -964,6 +964,21 @@ export default function EvaluationPage() {
     if (error === NOT_ASSIGNED_MESSAGE) {
       return <StateScreen mood={NOT_YOURS_STATE.mood} title={NOT_YOURS_STATE.title} message={NOT_YOURS_STATE.body} role={NOT_YOURS_STATE.role} />;
     }
+    // Expired is a final answer, not a fault: no "Try again", and the reason
+    // in words rather than under a details toggle.
+    if (/expired|past its validity/i.test(error)) {
+      const when = error.match(/expired on (.+?) and can no longer/i)?.[1];
+      return (
+        <StateScreen
+          mood="expired"
+          role="alert"
+          title="This link has expired"
+          message={when
+            ? `This permit expired on ${when}, so it can no longer be signed. Ask the OSHES team if the work still needs a permit.`
+            : "This permit is past its validity date, so it can no longer be signed. Ask the OSHES team if the work still needs a permit."}
+        />
+      );
+    }
     return (
       <StateScreen
         mood="error"

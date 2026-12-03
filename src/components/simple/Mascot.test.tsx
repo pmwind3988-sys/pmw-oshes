@@ -21,7 +21,15 @@ const MOODS: MascotMood[] = [
  * and it has to keep the size the caller asks for.
  */
 describe("Mascot", () => {
-  it.each(MOODS)("renders the %s sticker as one hidden image at the standard size, with no border", (mood) => {
+  it("renders the expired sticker as a hidden, animated picture at the standard size", () => {
+    const markup = renderToStaticMarkup(<Mascot mood="expired" />);
+
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).toContain("width:220px");
+    expect(markup).toContain("<animateTransform");
+  });
+
+  it.each(MOODS.filter((mood) => mood !== "expired"))("renders the %s sticker as one hidden image at the standard size, with no border", (mood) => {
     const markup = renderToStaticMarkup(<Mascot mood={mood} />);
 
     expect(markup.match(/<img/g)).toHaveLength(1);
