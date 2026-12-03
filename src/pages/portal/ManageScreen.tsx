@@ -5,6 +5,7 @@ import TestRunLauncher from "../../components/builder/TestRunLauncher";
 import TestRunPanel from "../../components/builder/TestRunPanel";
 import ValidityRulesSection from "../../components/portal/ValidityRulesSection";
 import CcSubmitterSection from "../../components/portal/CcSubmitterSection";
+import FactoryAddressesSection from "../../components/portal/FactoryAddressesSection";
 import { DataCell, DataRow, DataTable, PageHeader, Widget, WidgetEmpty } from "../../components/Widget";
 import { usePortal } from "../../contexts/PortalContext";
 import { toneColors, statusTone, type StatusTone } from "../../utils/portalWork";
@@ -201,9 +202,14 @@ export default function ManageScreen() {
   const testing = manageView === "tests" && canRunTestRuns;
   const validity = manageView === "validity" && access.isAdmin;
   const cc = manageView === "cc" && access.isAdmin;
+  const addresses = manageView === "addresses" && access.isAdmin;
   return (
-    <ManageLayout active={testing ? "tests" : validity ? "validity" : cc ? "cc" : "overview"}>
-      {testing ? <TestRunsSection /> : validity ? <ValidityRulesSection /> : cc ? <CcSubmitterSection /> : <OverviewSection />}
+    <ManageLayout active={testing ? "tests" : validity ? "validity" : cc ? "cc" : addresses ? "addresses" : "overview"}>
+      {testing ? <TestRunsSection />
+        : validity ? <ValidityRulesSection />
+        : cc ? <CcSubmitterSection />
+        : addresses ? <FactoryAddressesSection />
+        : <OverviewSection />}
     </ManageLayout>
   );
 }
