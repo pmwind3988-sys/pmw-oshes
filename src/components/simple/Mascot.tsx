@@ -9,6 +9,7 @@ import notfound from "../../assets/stickers/notfound.svg";
 import closed from "../../assets/stickers/closed.svg";
 import empty from "../../assets/stickers/empty.svg";
 import deleteArt from "../../assets/stickers/delete.svg";
+import ExpiredAnimation from "./ExpiredAnimation";
 
 export type MascotMood =
   | "hello"
@@ -46,6 +47,9 @@ const STICKERS: Record<MascotMood, string> = {
 export const STICKER_SIZE = 220;
 
 export default function Mascot({ mood, className }: { mood: MascotMood; className?: string }) {
+  // The one moving sticker: an expired link is a dead end, and the ringing
+  // clock says "time ran out" before a word is read.
+  if (mood === "expired") return <ExpiredAnimation size={STICKER_SIZE} className={className} />;
   return (
     <img
       src={STICKERS[mood]}
