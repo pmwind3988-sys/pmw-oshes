@@ -1,4 +1,5 @@
 import type { DiscoveredList, ListMetaEntry, LoadedConfig, SharePointClient, LayerConfig, SurveyJson } from "../types";
+import { parseValidityRule, VALIDITY_RULE_COLUMN, type ValidityRule } from "../../api/_utils/permitValidity";
 import { OSHES_APP, OSHES_LISTS } from "../config/oshes";
 import { resolveFormVisibility, type FormVisibility } from "./formWorkflow";
 
@@ -247,6 +248,21 @@ export async function loadConfig(
     // Web Form Versions list may not exist yet
   }
 
+  // Asked for on its own: the column exists only once an admin has saved a
+  // validity rule, and naming a missing column fails the whole $select.
+  const validityRules: Record<string, ValidityRule | null> = {};
+  try {
+    const ruleItems = await spClient.queryList(OSHES_LISTS.masterForm, {
+      select: ["Title", VALIDITY_RULE_COLUMN],
+    });
+    for (const item of ruleItems) {
+      const title = String(item.Title || "");
+      if (title) validityRules[title] = parseValidityRule(item[VALIDITY_RULE_COLUMN]);
+    }
+  } catch {
+    // No form has a validity rule yet.
+  }
+
   return {
     layerConfig,
     formIdMap,
@@ -256,6 +272,7 @@ export async function loadConfig(
     surveyJsonByFormVersion,
     formVisibility,
     formSlugMap,
+    validityRules,
   };
 }
 

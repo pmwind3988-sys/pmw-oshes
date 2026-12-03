@@ -1,3 +1,4 @@
+import { resolvePermitExpiry } from "../../api/_utils/permitValidity";
 import type {
   CatalogueEntry,
   LayerConfigItem,
@@ -117,11 +118,11 @@ const SETTLED_STATUSES: readonly PortalStatus[] = ["Approved", "Recorded", "Canc
 
 /** Whether a record passes a Status choice. */
 export function matchesStatusChoice(
-  record: Pick<PortalRecord, "status" | "done" | "returned" | "hasWorkflow">,
+  record: Pick<PortalRecord, "status" | "done" | "returned" | "hasWorkflow"> & { expired?: boolean },
   choice: StatusChoice,
 ): boolean {
   if (choice === "all") return true;
-  if (choice === "open") return !(record.done || record.returned || !record.hasWorkflow);
+  if (choice === "open") return !(record.done || record.returned || !record.hasWorkflow || record.expired);
   if (choice === "settled") return SETTLED_STATUSES.includes(record.status);
   return record.status === choice;
 }
@@ -302,8 +303,11 @@ export function toPortalRecord(
   const returned = /return/.test(statusPreview);
 
   const hoursOverdue = hasSla ? hoursOnLayer - slaDays * 24 : 0;
-  const overdue = hasSla && !done && !returned && hoursOverdue > 0;
-  const status = resolveStatus(submission, overdue, hasWorkflow);
+  const expiresAt = hasWorkflow ? resolvePermitExpiry(entry.validityRule, data) : null;
+  // Expiry only matters while something is still waiting to be signed.
+  const expired = !done && !returned && expiresAt !== null && expiresAt.getTime() < now.getTime();
+  const overdue = hasSla && !done && !returned && !expired && hoursOverdue > 0;
+  const status = expired ? "Expired" : resolveStatus(submission, overdue, hasWorkflow);
 
   const chain: PortalChainStep[] = layers.map((layer, index) => {
     const override = assignmentOverrides[String(layer.layerNumber)] ?? "";
@@ -327,7 +331,7 @@ export function toPortalRecord(
       email,
       type: layer.type,
       state: signed ? "signed" : current ? "current" : "pending",
-      statusText: signed ? "Signed" : current ? `Awaiting ${firstName(who)}` : "Not started",
+      statusText: signed ? "Signed" : current ? expired ? "Expired before it was signed" : `Awaiting ${firstName(who)}` : "Not started",
       subText: signed
         ? signedAt
           ? formatDisplayDayMonthTime(signedAt)
@@ -342,7 +346,7 @@ export function toPortalRecord(
   const currentStep = hasWorkflow ? chain[at] : undefined;
   const severity = findField(data, SEVERITY_HINTS);
   const subject = findField(data, DESCRIPTION_HINTS) || submission.title;
-  const settled = done || returned;
+  const settled = done || returned || expired;
 
   return {
     submission,
@@ -393,8 +397,12 @@ export function toPortalRecord(
           : `within a ${slaDays}-day SLA`
         : `on this layer ${formatHours(hoursOnLayer)}`,
     status,
+    expiresAt,
+    expired,
     layerLabel: hasWorkflow ? `Layer ${at + 1} of ${totalLayers}` : "No approval step",
-    stage: done
+    stage: expired
+      ? "Expired"
+      : done
       ? status === "Approved" ? "Complete" : status === "Recorded" ? "Recorded" : "Withdrawn"
       : returned
         ? "With the submitter"

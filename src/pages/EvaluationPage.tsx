@@ -14,6 +14,7 @@ import "../native/native-form.css";
 import { getLayerResponseData, updateLayerStatus, submitEvaluationData, getFormConfigByTitle, spGet, spPatch, readMatrixChildItems, triggerApprovalNotification } from "../utils/formBuilderSP";
 import { buildLayerReviewLink, describeMissingReviewLink } from "../utils/layerReviewLink";
 import { linkTokenField, mintLinkToken } from "../utils/linkToken";
+import { formatExpiry, isPermitExpired, parseValidityRule, resolvePermitExpiry, VALIDITY_RULE_COLUMN } from "../../api/_utils/permitValidity";
 import { appBaseUrl } from "../config/appBaseUrl";
 import type { MatrixColumnDef } from "../utils/formBuilderSP";
 import { SP_LAYER_STATUS, normalizeLayerStatus } from "../utils/statusConstants";
@@ -689,6 +690,28 @@ export default function EvaluationPage() {
     }
     if (latestCurrentLayer && latestCurrentLayer !== layer) {
       throw new Error("This link is no longer active because the submission has moved to another layer.");
+    }
+
+    // The same validity the server holds public links to. The column exists
+    // only once an admin has saved a rule, so a failed read means no rule.
+    let rule = null;
+    try {
+      const master = await spGet(
+        token,
+        `${SP_SITE_URL}/_api/web/lists/getbytitle('Master%20Form')/items?$filter=Title eq '${encodeURIComponent(listTitle.replace(/'/g, "''"))}'&$select=${VALIDITY_RULE_COLUMN}&$top=1`,
+      ) as { value?: Record<string, unknown>[] };
+      rule = parseValidityRule(master.value?.[0]?.[VALIDITY_RULE_COLUMN]);
+    } catch {
+      rule = null;
+    }
+    if (!rule) return;
+    const answers = await spGet(
+      token,
+      `${SP_SITE_URL}/_api/web/lists/getbytitle('${encodeURIComponent(listTitle)}')/items(${respId})?$select=${[rule.startField, rule.daysField].filter(Boolean).join(",")}`,
+    ) as Record<string, unknown>;
+    if (isPermitExpired(rule, answers)) {
+      const expiresAt = resolvePermitExpiry(rule, answers);
+      throw new Error(`This permit expired on ${expiresAt ? formatExpiry(expiresAt) : "its validity date"} and can no longer be signed.`);
     }
   };
 

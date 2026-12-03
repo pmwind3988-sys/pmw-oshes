@@ -5,10 +5,10 @@ import { manageScreens } from "../../utils/portalRole";
 import { builderUrl } from "../../config/oshes";
 import { TINTS } from "../../theme/simple";
 import { radius } from "../../theme/surfaces";
-import { ExternalLink, History, LayoutGrid, ListChecks, SmokingRoomsOutlined, Wrench, type IconComponent } from "../ui/Icons";
+import { CalendarDays, ExternalLink, History, LayoutGrid, ListChecks, SmokingRoomsOutlined, Wrench, type IconComponent } from "../ui/Icons";
 
 /** Which Manage page is showing, so the sidebar can mark it. */
-export type ManageSection = "overview" | "tests" | "smoking" | "toolbox" | "audit";
+export type ManageSection = "overview" | "tests" | "validity" | "smoking" | "toolbox" | "audit";
 
 /** One row of the sidebar. Every row is in the same 40px hit area; the active one takes the tint. */
 const itemSx = {
@@ -81,6 +81,10 @@ export default function ManageLayout({ active, children }: { active: ManageSecti
           {pages.includes("smoking") && row("smoking", "Smoking log", SmokingRoomsOutlined, () => setScreen("smoking"))}
           {pages.includes("toolbox") && row("toolbox", "Toolbox Form", ListChecks, () => setScreen("toolbox"))}
           {pages.includes("audit") && row("audit", "History", History, () => setScreen("audit"))}
+          {access.isAdmin && row("validity", "Permit validity", CalendarDays, () => {
+            setScreen("manage");
+            setManageView("validity");
+          })}
           {canRunTestRuns && row("tests", "Test runs", Wrench, () => {
             setScreen("manage");
             setManageView("tests");

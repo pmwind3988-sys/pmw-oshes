@@ -10,6 +10,7 @@ import {
 } from "./_utils/workflowEmail.js";
 import { REFERENCE_NO_FIELD } from "./_utils/referenceNumber.js";
 import { denyLayerItemAccess } from "./_utils/layerItemAccess.js";
+import { parseValidityRule, VALIDITY_RULE_COLUMN } from "./_utils/permitValidity.js";
 import { findReviewFile, REVIEW_FILE_MAX_BYTES, reviewFileContentType, reviewFileName } from "./_utils/reviewFiles.js";
 import { linkTokenField, mintLinkToken, readLinkToken } from "./_utils/linkToken.js";
 import { reissueReviewLink } from "./_utils/linkReissue.js";
@@ -31,7 +32,7 @@ const LINK_REPLACED_MESSAGE =
 /** What a link that does not belong to the submission it named is told. */
 const LINK_MISMATCH_MESSAGE = "This review link does not open this submission.";
 
-const LINK_EXPIRED_MESSAGE = "This review link has expired.";
+const LINK_EXPIRED_MESSAGE = "This review link has expired, or the permit is past its validity.";
 
 /** Query values arrive as string | string[] depending on the runtime. */
 function firstQueryValue(value: string | string[] | undefined): string {
@@ -432,6 +433,7 @@ async function handleGet(req: ApiRequest, res: ApiResponse) {
     const masterItems = await queryListItems(graphToken, OSHES_LISTS.masterForm, { top: 500 });
     let foundToken: Record<string, unknown> | null = null;
     let foundFormTitle = "";
+    let foundValidityRule: unknown = undefined;
     let foundLayerNumber = 0;
     let layerConfig: { layers: Record<string, unknown>[]; manualBranches?: { name?: string; label?: string; layers?: Record<string, unknown>[] }[] } | null = null;
 
@@ -448,6 +450,7 @@ async function handleGet(req: ApiRequest, res: ApiResponse) {
           if (layer.publicToken === token) {
             foundToken = layer;
             foundFormTitle = form.fields.Title as string;
+            foundValidityRule = form.fields[VALIDITY_RULE_COLUMN];
             foundLayerNumber = layer.layerNumber as number;
             layerConfig = parsed;
             break;
@@ -509,6 +512,7 @@ async function handleGet(req: ApiRequest, res: ApiResponse) {
         storedLinkToken: readLinkToken(allFields, foundLayerNumber),
         layer: foundToken,
         fields: allFields,
+        validityRule: parseValidityRule(foundValidityRule),
         currentLayer: allFields.CurrentLayer || allFields.CurrentApprovalLayer,
         layerStatus: allFields[`L${foundLayerNumber}_Status`],
         formStatus: allFields.FormStatus || allFields.Status,
@@ -717,6 +721,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       storedLinkToken: readLinkToken(responseItem.fields, layerNumber),
       layer,
       fields: responseItem.fields,
+      validityRule: parseValidityRule(formConfig?.[VALIDITY_RULE_COLUMN]),
       currentLayer: responseItem.fields.CurrentLayer || responseItem.fields.CurrentApprovalLayer,
       layerStatus: responseItem.fields[`L${layerNumber}_Status`],
       formStatus: responseItem.fields.FormStatus || responseItem.fields.Status,

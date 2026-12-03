@@ -483,3 +483,34 @@ describe("filedBetween", () => {
     expect(filedBetween(lateNov30, "2026-12-02", "2026-12-01")).toBe(false);
   });
 });
+
+describe("toPortalRecord — permit validity", () => {
+  const validityRule = { startField: "arrival", daysField: "days", bufferDays: 3 };
+  const data = { arrival: "2026-07-20T00:00:00Z", days: "1" };
+
+  it("marks a permit still waiting past start + days + buffer as Expired", () => {
+    const record = toPortalRecord(submission({ submissionData: data }), entry({ validityRule }), {}, {}, NOW);
+    expect(record.status).toBe("Expired");
+    expect(record.expired).toBe(true);
+    expect(record.expiresAt?.toISOString()).toBe("2026-07-24T00:00:00.000Z");
+    expect(record.currentAssigneeEmail).toBe("");
+  });
+
+  it("keeps a permit within its validity In approval, with its expiry date", () => {
+    const record = toPortalRecord(
+      submission({ submissionData: { arrival: "2026-07-29T00:00:00Z", days: "1" } }),
+      entry({ validityRule, slaDays: 0 }),
+      {},
+      {},
+      NOW,
+    );
+    expect(record.status).toBe("In approval");
+    expect(record.expired).toBe(false);
+  });
+
+  it("never expires a permit that is already approved", () => {
+    const record = toPortalRecord(submission({ submissionData: data, formStatus: "Completed" }), entry({ validityRule }), {}, {}, NOW);
+    expect(record.status).toBe("Approved");
+    expect(record.expired).toBe(false);
+  });
+});

@@ -1,4 +1,5 @@
 import type { CatalogueEntry, FormVisibility, LayerConfig, LayerConfigItem, Submission } from "../types";
+import type { ValidityRule } from "../../api/_utils/permitValidity";
 import { describeWorkflow, resolveFormVisibility, workflowLayers } from "./formWorkflow";
 import { layerAudienceLabel, layerRoleLabel, type PeopleDirectory } from "./portalPeople";
 import { parseDate } from "./portalTime";
@@ -43,6 +44,7 @@ export interface BuildCatalogueArgs {
   /** Whether each form's link actually opens anonymously, read from the Master Form column. */
   visibility?: Record<string, FormVisibility>;
   slugs?: Record<string, string>;
+  validityRules?: Record<string, ValidityRule | null>;
   directory?: PeopleDirectory;
   now?: Date;
 }
@@ -58,6 +60,7 @@ export function buildCatalogue({
   submissions,
   visibility,
   slugs,
+  validityRules,
   directory = {},
   now = new Date(),
 }: BuildCatalogueArgs): CatalogueEntry[] {
@@ -106,6 +109,7 @@ export function buildCatalogue({
         // is not rendered at all — an absent SLA is not a breached one.
         hasSla: workflow.hasWorkflow && slaDays > 0,
         visibility: formVisibility,
+        validityRule: validityRules?.[listTitle] ?? null,
         isPublic: formVisibility.isPublic,
         volume: bucket.volume,
         today: bucket.today,
