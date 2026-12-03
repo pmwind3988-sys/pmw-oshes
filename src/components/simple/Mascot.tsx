@@ -51,7 +51,7 @@ export default function Mascot({ mood, className }: { mood: MascotMood; classNam
   // Moving stickers: an expired link is a dead end, and the ringing
   // clock says "time ran out" before a word is read.
   if (mood === "expired") return <ExpiredAnimation size={STICKER_SIZE} className={className} />;
-  // The padlock rattles on the sign-in and no-access screens.
+  // Construction workers tip their hard hats on the sign-in and no-access screens.
   if (mood === "locked") return <LockedAnimation size={STICKER_SIZE} className={className} />;
   return (
     <img

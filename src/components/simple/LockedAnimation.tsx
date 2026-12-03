@@ -2,28 +2,21 @@ import { useMemo } from "react";
 import lockedSvg from "../../assets/stickers/locked.svg?raw";
 
 /*
- * The "locked" sticker, brought to life: the padlock badge bobs and gives a
- * little rattle, and the lines on the laptop screen blink as if being typed.
- * Same Corporate Memphis art from unDraw (https://undraw.co, free for
- * commercial use) as every other sticker; the motion is SVG animation added
- * to that file here, so the picture stays one asset.
+ * The "locked" sticker: two construction workers in hard hats beside traffic
+ * cones, brought to life. Each worker tips their hard hat in turn and the
+ * cone stripes blink like warning lights. Corporate Memphis art from unDraw
+ * ("Construction workers", https://undraw.co, free for commercial use, no
+ * credit needed), recoloured to the OSHES blue #1F5FD0; the motion is SVG
+ * animation added to that file here, so the picture stays one asset.
  *
  * Anyone who asked their system for less motion gets the still picture.
  */
 
-/** The padlock badge's centre, in the sticker's own coordinates. */
-const BADGE_CENTRE = "707.33457 77.37523";
-
-// Float up and down, slowly.
-const BOB = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -12;0 0" dur="3s" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" repeatCount="indefinite"/>`;
-
-// A short rattle, then a rest, so it reads as "locked" and not a wobble.
-const RATTLE = `<animateTransform attributeName="transform" type="rotate" values="${[0, -10, 10, -8, 8, -4, 0, 0]
-  .map((deg) => `${deg} ${BADGE_CENTRE}`)
-  .join(";")}" keyTimes="0;0.04;0.08;0.12;0.16;0.2;0.24;1" dur="3s" repeatCount="indefinite"/>`;
+const tip = (begin: number) =>
+  `<animateTransform attributeName="transform" type="translate" values="0 0;0 -6;0 0;0 0" keyTimes="0;0.08;0.16;1" dur="3.6s" begin="${begin}s" repeatCount="indefinite"/>`;
 
 const blink = (begin: number) =>
-  `<animate attributeName="opacity" values="1;0.25;1" dur="1.8s" begin="${begin}s" repeatCount="indefinite"/>`;
+  `<animate attributeName="opacity" values="1;0.2;1" dur="1.2s" begin="${begin}s" repeatCount="indefinite"/>`;
 
 function replaceOnce(source: string, find: string, replacement: string): string {
   const at = source.indexOf(find);
@@ -32,20 +25,25 @@ function replaceOnce(source: string, find: string, replacement: string): string 
   return source.slice(0, at) + replacement + source.slice(at + find.length);
 }
 
-const BADGE_START = '<circle cx="707.33457" cy="77.37523"';
-const BADGE_END = '<circle cx="707.33457" cy="86.21811" r="4.42144" fill="#fff"/>';
-const LINE_ONE = '<path d="M643.203,356.80541';
-const LINE_TWO = '<path d="M643.203,380.84186';
+/** Wrap the one element that starts with `start` in a group carrying `animation`. */
+function wrap(source: string, start: string, animation: string): string {
+  const at = source.indexOf(start);
+  if (at < 0) throw new Error(`locked.svg no longer contains ${start.slice(0, 30)}`);
+  const end = source.indexOf("/>", at) + 2;
+  return source.slice(0, at) + `<g>${animation}${source.slice(at, end)}</g>` + source.slice(end);
+}
+
+const HAT_ONE = '<path d="M178.865,563';
+const HAT_TWO = '<path d="M265.167,572.959';
+const STRIPES = ['<path d="M214.631,423.392', '<path d="M233.286,428.392', '<path d="M220.157,449.526', '<path d="M244.1,455.956'];
 
 export function animateLockedSvg(svg: string): string {
-  let out = svg.replace(/width="[\d.]+" height="[\d.]+"/, 'width="100%" height="100%"');
-  // The padlock badge: bob the whole badge, rattle it inside that.
-  out = replaceOnce(out, BADGE_START, `<g>${BOB}<g>${RATTLE}${BADGE_START}`);
-  out = replaceOnce(out, BADGE_END, `${BADGE_END}</g></g>`);
-  // The two text lines on screen blink one after the other.
-  out = replaceOnce(out, LINE_ONE, `<g>${blink(0)}${LINE_ONE}`);
-  out = replaceOnce(out, LINE_TWO, `</g><g>${blink(0.6)}${LINE_TWO}`);
-  out = replaceOnce(out, '<path d="M467.022', '</g><path d="M467.022');
+  let out = replaceOnce(svg, /width="[\d.]+" height="[\d.]+"/.exec(svg)?.[0] ?? "\u0000", 'width="100%" height="100%"');
+  out = wrap(out, HAT_ONE, tip(0));
+  out = wrap(out, HAT_TWO, tip(1.8));
+  STRIPES.forEach((stripe, i) => {
+    out = wrap(out, stripe, blink(i < 2 ? 0 : 0.6));
+  });
   return out;
 }
 
