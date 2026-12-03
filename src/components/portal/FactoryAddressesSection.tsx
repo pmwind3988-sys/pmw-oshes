@@ -5,12 +5,14 @@ import { usePortal } from "../../contexts/PortalContext";
 import { ensureListSchema, SP_FIELD_KIND } from "../../utils/formBuilderSP";
 import { getManagedCompanyQuestion } from "../../utils/companySelection";
 import { COMPANY } from "../../config/company";
+import { OSHES_APP } from "../../config/oshes";
 import { radius } from "../../theme/surfaces";
 import {
   entriesFromItems,
   factoryKey,
   FACTORY_ADDRESS_COLUMN,
   FACTORY_ADDRESS_LIST,
+  restrictFactoryAddressList,
   type FactoryAddressEntry,
 } from "../../utils/factoryAddresses";
 
@@ -42,7 +44,7 @@ const escapeOData = (value: string) => value.replace(/'/g, "''");
  * prints that factory's address. Factories with no address keep the default.
  */
 export default function FactoryAddressesSection() {
-  const { spClient, surveyJsonByForm, toast } = usePortal();
+  const { access, spClient, surveyJsonByForm, toast } = usePortal();
   const [saved, setSaved] = useState<FactoryAddressEntry[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<string[]>([]);
@@ -92,6 +94,13 @@ export default function FactoryAddressesSection() {
         description: "Letterhead address per factory, matched to a form's Company answer",
         columns: [{ n: FACTORY_ADDRESS_COLUMN, k: SP_FIELD_KIND.note, ml: true }],
       });
+      // Admins edit, everyone else only reads. Never save into a list anyone could edit.
+      try {
+        await restrictFactoryAddressList(token, OSHES_APP.adminGroup);
+      } catch {
+        toast("Could not limit the address list to admins, so nothing was saved. Ask a site owner to check the OSHES admin group.");
+        return;
+      }
       const filter = `Title eq '${escapeOData(name)}'`;
       if (address.trim()) {
         await spClient.upsertListItem(FACTORY_ADDRESS_LIST, filter, { Title: name, [FACTORY_ADDRESS_COLUMN]: address.trim() });
@@ -120,6 +129,14 @@ export default function FactoryAddressesSection() {
     if (!rows.some((row) => row.key === factoryKey(name))) setExtra((prev) => [...prev, name]);
     setNewName("");
   };
+
+  if (!access.isAdmin) {
+    return (
+      <Widget bare>
+        <WidgetEmpty>Only OSHES admins can manage factory addresses.</WidgetEmpty>
+      </Widget>
+    );
+  }
 
   return (
     <>

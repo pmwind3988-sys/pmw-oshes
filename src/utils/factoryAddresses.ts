@@ -57,6 +57,51 @@ export function profileForFactory(
   return lines ? { ...base, addressLines: lines } : base;
 }
 
+const FULL_CONTROL_ROLE_ID = 1073741829;
+const READ_ROLE_ID = 1073741826;
+
+/**
+ * Only admins may change the addresses; everyone else may only read them,
+ * because a PDF is built with the signed-in person's own access.
+ *
+ * Stops the list inheriting the site's permissions, then gives the OSHES admin
+ * group and the site Owners full control, and the site Members and Visitors
+ * read only. Done once: a list that already has its own permissions is left
+ * as it is, so an owner's later hand-tuning in SharePoint is kept.
+ */
+export async function restrictFactoryAddressList(token: string, adminGroup: string): Promise<void> {
+  const { spGet, spPost } = await import("./formBuilderSP");
+  const site = (import.meta.env.VITE_SP_SITE_URL || "").replace(/\/$/, "");
+  const list = `${site}/_api/web/lists/getbytitle('${encodeURIComponent(FACTORY_ADDRESS_LIST)}')`;
+
+  const state = (await spGet(token, `${list}?$select=HasUniqueRoleAssignments`)) as { HasUniqueRoleAssignments?: boolean };
+  if (state.HasUniqueRoleAssignments === true) return;
+
+  if (!adminGroup) throw new Error("No OSHES admin group is configured to give edit access to.");
+  const groupId = async (path: string): Promise<number | undefined> => {
+    try {
+      return ((await spGet(token, `${site}/_api/web/${path}?$select=Id`)) as { Id?: number }).Id;
+    } catch {
+      return undefined;
+    }
+  };
+  const admins = await groupId(`sitegroups/getbyname('${encodeURIComponent(adminGroup.replace(/'/g, "''"))}')`);
+  if (!admins) throw new Error(`The admin group "${adminGroup}" was not found on the site.`);
+  const [owners, members, visitors] = await Promise.all([
+    groupId("associatedownergroup"),
+    groupId("associatedmembergroup"),
+    groupId("associatedvisitorgroup"),
+  ]);
+
+  await spPost(token, `${list}/breakroleinheritance(copyRoleAssignments=false,clearSubscopes=true)`, {});
+  const grant = (principal: number, role: number) =>
+    spPost(token, `${list}/roleassignments/addroleassignment(principalid=${principal},roledefid=${role})`, {});
+  await grant(admins, FULL_CONTROL_ROLE_ID);
+  if (owners) await grant(owners, FULL_CONTROL_ROLE_ID);
+  if (members && members !== admins) await grant(members, READ_ROLE_ID);
+  if (visitors && visitors !== admins) await grant(visitors, READ_ROLE_ID);
+}
+
 /** Read the address book with a SharePoint token. Missing list or no access → empty book. */
 export async function loadFactoryAddressBook(token: string): Promise<FactoryAddressBook> {
   try {
