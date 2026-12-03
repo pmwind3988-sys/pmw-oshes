@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { parseForm } from "./schema";
-import { forgetAnswer, harvest, matchSuggestions, recallAnswers, rememberAnswers, MAX_PER_FIELD } from "./rememberedAnswers";
+import { forgetAnswer, harvest, isPermitToWorkForm, matchSuggestions, recallAnswers, rememberAnswers, MAX_PER_FIELD } from "./rememberedAnswers";
 
 /**
  * A supervisor who sends a permit from their phone gets the same contractor
@@ -94,5 +94,13 @@ describe("remembered answers", () => {
     expect(matchSuggestions(["Ali bin Osman", "Ah Meng", "Kumar"], "a")).toEqual(["Ali bin Osman", "Ah Meng", "Kumar"]);
     expect(matchSuggestions(["Ali bin Osman", "Ah Meng"], "meng")).toEqual(["Ah Meng"]);
     expect(matchSuggestions(["Ah Meng"], "Ah Meng")).toEqual([]);
+  });
+
+  it("is only switched on for the Permit To Work", () => {
+    expect(isPermitToWorkForm("Permit To Work")).toBe(true);
+    expect(isPermitToWorkForm("Form", "", "ptw")).toBe(true);
+    expect(isPermitToWorkForm("PTW - Hot Work")).toBe(true);
+    expect(isPermitToWorkForm("Hazard Report", "", "hazard-report")).toBe(false);
+    expect(isPermitToWorkForm("Accident report", undefined, null)).toBe(false);
   });
 });
