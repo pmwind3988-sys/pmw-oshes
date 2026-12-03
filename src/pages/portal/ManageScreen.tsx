@@ -3,6 +3,7 @@ import { Box, Button, MenuItem, Stack, TextField, Typography } from "@mui/materi
 import ManageLayout from "../../components/portal/ManageLayout";
 import TestRunLauncher from "../../components/builder/TestRunLauncher";
 import TestRunPanel from "../../components/builder/TestRunPanel";
+import ValidityRulesSection from "../../components/portal/ValidityRulesSection";
 import { DataCell, DataRow, DataTable, PageHeader, Widget, WidgetEmpty } from "../../components/Widget";
 import { usePortal } from "../../contexts/PortalContext";
 import { toneColors, statusTone, type StatusTone } from "../../utils/portalWork";
@@ -195,7 +196,12 @@ function TestRunsSection() {
  * runs section opens only for an account holding the form-builder grant.
  */
 export default function ManageScreen() {
-  const { manageView, canRunTestRuns } = usePortal();
+  const { manageView, canRunTestRuns, access } = usePortal();
   const testing = manageView === "tests" && canRunTestRuns;
-  return <ManageLayout active={testing ? "tests" : "overview"}>{testing ? <TestRunsSection /> : <OverviewSection />}</ManageLayout>;
+  const validity = manageView === "validity" && access.isAdmin;
+  return (
+    <ManageLayout active={testing ? "tests" : validity ? "validity" : "overview"}>
+      {testing ? <TestRunsSection /> : validity ? <ValidityRulesSection /> : <OverviewSection />}
+    </ManageLayout>
+  );
 }

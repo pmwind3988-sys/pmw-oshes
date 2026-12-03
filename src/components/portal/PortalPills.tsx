@@ -74,6 +74,9 @@ function statusColours(status: PortalStatus) {
     case "Cancelled":
     case "Rejected":
       return { color: editorial.muted, backgroundColor: editorial.neutralWash };
+    // Past its validity with a layer unsigned: as urgent as an overdue one.
+    case "Expired":
+      return { color: editorial.error, backgroundColor: editorial.errorWash, dot: editorial.errorFill };
   }
 }
 

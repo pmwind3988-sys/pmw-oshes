@@ -1,4 +1,5 @@
 import type { LayerConfigItem, Submission } from "./index";
+import type { ValidityRule } from "../../api/_utils/permitValidity";
 
 /**
  * Who is looking at the portal. Derived from group membership plus the
@@ -51,7 +52,7 @@ export type SubsScope = "all" | "mine" | "needs";
 export type FiledScope = "today" | "7d" | "30d";
 
 /** The sections of Manage: its overview, or the test-run tools. */
-export type ManageView = "overview" | "tests";
+export type ManageView = "overview" | "tests" | "validity";
 
 /** One of the three top-level destinations in the portal's navigation. */
 export interface PortalTab {
@@ -99,7 +100,9 @@ export type PortalStatus =
   | "Cancelled"
   | "Rejected"
   /** Filed on a form with no approval step. Complete on arrival, and never overdue. */
-  | "Recorded";
+  | "Recorded"
+  /** Still waiting on a layer after the permit's validity (start + days + buffer) ran out. */
+  | "Expired";
 
 /**
  * A saved narrowing of the records table, and the thing every dashboard number
@@ -180,6 +183,10 @@ export interface PortalRecord {
   /** What to say about the wait: the SLA note, or the plain age when there is no SLA. */
   waitNote: string;
   status: PortalStatus;
+  /** When this submission stops being valid, from the form's validity rule. Null means never. */
+  expiresAt: Date | null;
+  /** Still open, and past `expiresAt`. */
+  expired: boolean;
   /** "Layer 2 of 3", or "No approval step" when there is no chain. */
   layerLabel: string;
   /** "Layer 2 of 3" / "Complete" / "With the submitter" / "Recorded" */
@@ -208,6 +215,8 @@ export interface CatalogueEntry {
   hasSla: boolean;
   /** Whether the link opens for an anonymous visitor, and whether that was intended. */
   visibility: FormVisibility;
+  /** When a submission to this form stops being valid. Null means never. */
+  validityRule?: ValidityRule | null;
   /** Shorthand for `visibility.isPublic`. */
   isPublic: boolean;
   /** Submissions in the last 30 days. */

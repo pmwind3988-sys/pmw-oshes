@@ -28,6 +28,7 @@
 import { timingSafeEqual } from "node:crypto";
 
 import { isLayerExpired, type ExpirableLayer } from "./layerExpiry.js";
+import { isPermitExpired, type ValidityRule } from "./permitValidity.js";
 
 export type LayerItemAccessDenial =
   | "already-completed"
@@ -85,6 +86,8 @@ export interface LayerItemAccessParams {
   layer?: ExpirableLayer;
   /** The submission's answers, for a field-driven expiry. */
   fields?: Record<string, unknown>;
+  /** The form's whole-submission validity (start + days + buffer). See permitValidity.ts. */
+  validityRule?: ValidityRule | null;
   now?: Date;
 }
 
@@ -103,6 +106,12 @@ export function denyLayerItemAccess(params: LayerItemAccessParams): LayerItemAcc
   }
 
   if (isLayerExpired(params.layer, params.fields, params.now)) return "expired";
+  // A permit past its validity is closed to signing, but a finished one is
+  // still a record its reviewer may look back at.
+  if (
+    !isTerminalFormStatus(params.formStatus)
+    && isPermitExpired(params.validityRule, params.fields, params.now)
+  ) return "expired";
 
   // Past this point the link has proved which submission it belongs to, so a
   // reviewer may look at their own record whatever state it has reached.

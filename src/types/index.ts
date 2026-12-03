@@ -388,6 +388,8 @@ export interface LoadedConfig {
   formVisibility?: Record<string, import("./portal").FormVisibility>;
   /** Public form route slug, for building the link the catalogue shows. */
   formSlugMap?: Record<string, string>;
+  /** Whole-submission validity per form (start + days + buffer). See api/_utils/permitValidity.ts. */
+  validityRules?: Record<string, import("../../api/_utils/permitValidity").ValidityRule | null>;
 }
 
 // Status config for badges

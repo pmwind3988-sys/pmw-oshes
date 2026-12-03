@@ -221,3 +221,25 @@ describe("terminal status predicates", () => {
     expect(isTerminalFormStatus("")).toBe(false);
   });
 });
+
+describe("denyLayerItemAccess — permit validity", () => {
+  const validityRule = { startField: "arrival", daysField: "days", bufferDays: 3 };
+  // 28 Oct 6:24 AM MYT + 1 day + 3 buffer = 1 Nov 6:24 AM MYT.
+  const fields = { arrival: "2026-10-27T22:24:00Z", days: 1 };
+
+  it("allows a permit still within its validity", () => {
+    expect(denyLayerItemAccess({ ...PENDING, validityRule, fields, now: new Date("2026-10-31T00:00:00Z") })).toBeNull();
+  });
+
+  it("refuses a pending permit past its validity, to read and to act", () => {
+    const now = new Date("2026-12-03T00:00:00Z");
+    expect(denyLayerItemAccess({ ...PENDING, validityRule, fields, now })).toBe("expired");
+    expect(denyLayerItemAccess({ ...PENDING, validityRule, fields, now, intent: "read" })).toBe("expired");
+  });
+
+  it("still lets a finished permit be looked back at", () => {
+    expect(denyLayerItemAccess({
+      ...PENDING, formStatus: "Completed", intent: "read", validityRule, fields, now: new Date("2026-12-03T00:00:00Z"),
+    })).toBeNull();
+  });
+});

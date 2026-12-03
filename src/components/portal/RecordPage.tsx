@@ -21,6 +21,7 @@ import {
   Ban as BlockIcon,
   Check as CheckIcon,
   ChevronDown,
+  ExternalLink,
   FileText,
   ImageIcon,
   Mail,
@@ -63,6 +64,9 @@ import { canResendLayerEmail } from "../../utils/resendLayerEmail";
 import PdfPreviewDialog, { type PdfPreview } from "./PdfPreviewDialog";
 import { AnswerTable, TimelineTab, answerValueText, recordAnswerSections } from "./RecordDetail";
 import type { PortalRecord } from "../../types";
+import { formatExpiry } from "../../../api/_utils/permitValidity";
+import { buildLayerReviewLink } from "../../utils/layerReviewLink";
+import { linkTokenField } from "../../utils/linkToken";
 
 /** Pictures get a picture icon in the files list; anything else gets the file icon. */
 const PICTURE_FILE = /\.(png|jpe?g|gif|webp|heic|bmp)$/i;
@@ -159,7 +163,9 @@ function RecordView({ record }: { record: PortalRecord }) {
     setScreen,
     surveyJsonByForm,
     audit,
+    catalogue,
   } = usePortal();
+  const [layerLinkBusy, setLayerLinkBusy] = useState(false);
 
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -198,6 +204,49 @@ function RecordView({ record }: { record: PortalRecord }) {
   // that is not the current one.
   const canReassign = access.canChase && record.hasWorkflow && !record.done && !record.returned;
   const cancelLabel = withdrawLabel(record, userEmail);
+
+  // A layer still waiting can be opened straight from here — by whoever holds
+  // it, or by someone who chases approvals. Not once the permit has expired:
+  // the link would only be refused.
+  const hangingLayer = record.hasWorkflow && !record.done && !record.returned && !record.expired
+    ? record.layers[record.at]
+    : undefined;
+  const canOpenLayer = Boolean(hangingLayer) && !readOnly && (isMyLayer || access.canChase);
+  const openHangingLayer = async () => {
+    if (!hangingLayer) return;
+    setLayerLinkBusy(true);
+    try {
+      let linkToken = "";
+      if (hangingLayer.authMode === "public") {
+        // The public link is bound to this one submission by L{n}_LinkToken,
+        // which the portal does not load with the list, so it is read now.
+        const field = linkTokenField(hangingLayer.layerNumber);
+        const rows = await spClient.queryList(record.listTitle, {
+          select: ["Id", field],
+          filter: `Id eq ${Number(record.itemId)}`,
+          top: 1,
+        });
+        linkToken = String(rows[0]?.[field] ?? "");
+      }
+      const entry = catalogue.find((item) => item.listTitle === record.listTitle);
+      const href = buildLayerReviewLink({
+        baseUrl: window.location.origin,
+        layer: hangingLayer,
+        formSlug: entry?.slug ?? "",
+        responseItemId: record.itemId,
+        linkToken,
+      });
+      if (!href) {
+        toast(`Layer ${hangingLayer.layerNumber} has no link to open. Republish the form.`);
+        return;
+      }
+      window.open(href, "_blank", "noopener");
+    } catch {
+      toast(`Could not open layer ${hangingLayer.layerNumber}. Try again.`);
+    } finally {
+      setLayerLinkBusy(false);
+    }
+  };
   // Resending is gated like reassigning: whoever may chase a layer may send its
   // email again, and only while a layer is actually waiting.
   const canResend = canReassign && canResendLayerEmail(record);
@@ -748,6 +797,34 @@ function RecordView({ record }: { record: PortalRecord }) {
               <Box component="dd" sx={{ m: 0, fontWeight: 700 }}>{record.reference}</Box>
               <Box component="dt" sx={DT_SX}>Filed</Box>
               <Box component="dd" sx={{ m: 0, fontWeight: 700 }}>{filedText}</Box>
+              {/* Only a form with a validity rule, and an answer it can read, has an expiry. */}
+              {record.expiresAt && record.hasWorkflow && !record.returned && (!record.done || record.expired) && (
+                <>
+                  <Box component="dt" sx={DT_SX}>{record.expired ? "Expired" : "Expires"}</Box>
+                  <Box component="dd" sx={{ m: 0, fontWeight: 700, color: record.expired ? "error.main" : undefined }}>
+                    {record.expired ? "This item expired on: " : "This item will expire on: "}
+                    {formatExpiry(record.expiresAt)}
+                  </Box>
+                </>
+              )}
+              {canOpenLayer && hangingLayer && (
+                <>
+                  <Box component="dt" sx={DT_SX}>Open layer</Box>
+                  <Box component="dd" sx={{ m: 0 }}>
+                    <Link
+                      component="button"
+                      type="button"
+                      underline="hover"
+                      disabled={layerLinkBusy}
+                      onClick={() => void openHangingLayer()}
+                      sx={{ fontWeight: 700, fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 0.5 }}
+                    >
+                      {layerLinkBusy ? "Opening…" : `Go to layer ${hangingLayer.layerNumber}`}
+                      <ExternalLink size={14} />
+                    </Link>
+                  </Box>
+                </>
+              )}
               {/* Only a record whose form declared an SLA has a deadline to show. */}
               {record.hasSla && (
                 <>

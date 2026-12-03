@@ -57,6 +57,7 @@ const BASE_STATUS_OPTIONS: { value: StatusChoice; label: string }[] = [
   { value: "settled", label: "Done" },
   { value: "In approval", label: "In approval" },
   { value: "Past SLA", label: "Past SLA" },
+  { value: "Expired", label: "Expired" },
   { value: "Recorded", label: "Recorded — no approval" },
   { value: "Approved", label: "Approved" },
   { value: "Returned", label: "Returned" },

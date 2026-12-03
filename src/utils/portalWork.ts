@@ -44,6 +44,7 @@ export function statusTone(status: PortalStatus): StatusTone {
       return "done";
     case "Returned":
     case "Rejected":
+    case "Expired":
       return "returned";
     case "Recorded":
     case "Cancelled":

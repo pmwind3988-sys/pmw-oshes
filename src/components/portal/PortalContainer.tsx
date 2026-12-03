@@ -189,6 +189,7 @@ export default function PortalContainer({
       submissions: effectiveSubmissions,
       visibility: loadedConfig?.formVisibility,
       slugs: loadedConfig?.formSlugMap,
+      validityRules: loadedConfig?.validityRules,
       directory,
     });
     return base.map((entry) => ({ ...entry, ...catalogueOverrides[entry.listTitle] }));
