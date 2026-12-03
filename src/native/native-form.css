@@ -1620,3 +1620,48 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Remembered answers: earlier entries on this device, tap to fill. */
+.nf .nf-remembered {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nf .nf-remembered-chip {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  border-radius: var(--nf-radius-pill);
+  background: var(--nf-fill);
+  color: var(--nf-ink);
+  font-size: var(--nf-fs-help);
+  overflow: hidden;
+}
+.nf .nf-remembered-fill,
+.nf .nf-remembered-forget {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  min-height: 32px;
+  cursor: pointer;
+}
+.nf .nf-remembered-fill {
+  padding: 0 4px 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nf .nf-remembered-forget {
+  padding: 0 10px 0 6px;
+  color: var(--nf-ink-faint);
+}
+.nf .nf-remembered-chip:hover {
+  background: var(--nf-fill-hover);
+}
+.nf .nf-remembered-fill:focus-visible,
+.nf .nf-remembered-forget:focus-visible {
+  outline: none;
+  box-shadow: var(--nf-ring);
+}

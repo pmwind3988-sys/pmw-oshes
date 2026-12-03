@@ -10,6 +10,7 @@ import { useMsal, useIsAuthenticated } from "@azure/msal-react";
 import { InteractionStatus } from "@azure/msal-browser";
 import NativeFormView from "../native/NativeForm";
 import { parseForm, type NativeForm } from "../native/schema";
+import { RememberedAnswersProvider, rememberAnswers } from "../native/rememberedAnswers";
 import { useNativeForm } from "../native/useNativeForm";
 import "../native/native-form.css";
 
@@ -1819,14 +1820,21 @@ export default function DynamicFormPage() {
     if (submitStatus !== "loading") return;
     let cancelled = false;
     doSubmitForm()
-      .then(() => { if (!cancelled) { setSubmitError(""); setSubmitStatus("success"); } })
+      .then(() => {
+        // Kept in this browser only, so this phone can offer the same names next
+        // time. A test run's answers are fake and are not worth remembering.
+        if (formId && nativeForm && lastDataRef.current && !isTestRun) {
+          rememberAnswers(formId, nativeForm.pages.flatMap((p) => p.elements), lastDataRef.current);
+        }
+        if (!cancelled) { setSubmitError(""); setSubmitStatus("success"); }
+      })
       .catch((submitErr) => {
         if (cancelled) return;
         setSubmitError(submitErr instanceof Error ? submitErr.message : String(submitErr));
         setSubmitStatus("error");
       });
     return () => { cancelled = true; };
-  }, [submitStatus, doSubmitForm]);
+  }, [submitStatus, doSubmitForm, formId, nativeForm, isTestRun]);
 
   const handleSignIn = useCallback(() => {
     try {
@@ -2017,7 +2025,7 @@ export default function DynamicFormPage() {
                 <button type="button" onClick={handleSignOut} className="dfp-pill" style={{ ...pillGhost(t), minHeight: 36, padding: "0 14px", fontSize: 13 }}>Sign out</button>
               </div>
             )}
-            {formReady ? <div className="dfp-survey-wrap"><NativeFormView runtime={runtime} dark={dark} /></div> : !enrichedSurveyJson && formData && !error ? <div style={{ textAlign: "center", padding: 40, color: t.textMuted, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}><Spinner size={40} t={t} /><span>Preparing form…</span></div> : <div style={{ textAlign: "center", padding: 40, color: t.textMuted }}>Unable to render form.</div>}
+            {formReady ? <div className="dfp-survey-wrap"><RememberedAnswersProvider formId={formId ?? ""}><NativeFormView runtime={runtime} dark={dark} /></RememberedAnswersProvider></div> : !enrichedSurveyJson && formData && !error ? <div style={{ textAlign: "center", padding: 40, color: t.textMuted, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}><Spinner size={40} t={t} /><span>Preparing form…</span></div> : <div style={{ textAlign: "center", padding: 40, color: t.textMuted }}>Unable to render form.</div>}
             {formReady && runtime.isLastPage && (
               <>
                 <div className="dfp-pdpa-consent" style={{ background: pdpaConsentError ? t.redPale : t.offWhite, borderRadius: 24, padding: "16px 20px", marginTop: 18 }}>
