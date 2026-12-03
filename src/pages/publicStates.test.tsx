@@ -48,14 +48,14 @@ describe("formStateFor", () => {
     });
   });
 
-  it("asks for sign-in with the report link as the alternative", () => {
+  it("asks for sign-in with no other way round it", () => {
     expect(formStateFor("signIn")).toMatchObject({
       mood: "locked",
       title: "Sign in to open this form",
       role: "status",
       primary: { action: "signIn", label: "Sign in with Microsoft 365" },
-      secondary: { action: "report", label: "Report something without signing in" },
     });
+    expect(formStateFor("signIn").secondary).toBeUndefined();
   });
 });
 

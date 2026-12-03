@@ -587,7 +587,6 @@ function PublicState({
     if (!b) return undefined;
     if (b.action === "tryAgain") return { label: b.label, onClick: onTryAgain };
     if (b.action === "signIn") return { label: b.label, onClick: onSignIn, icon: <MsIcon size={20} /> };
-    if (b.action === "report") return { label: b.label, href: "/report" };
     return { label: b.label, href: "/" };
   };
   return (
@@ -601,6 +600,7 @@ function PublicState({
         primary={button(state.primary)}
         secondary={button(state.secondary)}
         details={details}
+        showLogo={kind === "signIn"}
       />
     </>
   );
@@ -1898,7 +1898,7 @@ export default function DynamicFormPage() {
     <PublicState
       t={t}
       kind="signIn"
-      body={<><strong style={{ color: t.textPrimary }}>{formTitle || "This form"}</strong> is for PMW staff only. Sign in with your work account to continue.</>}
+      body={<><strong style={{ color: t.textPrimary }}>{formTitle || "This form"}</strong> is for organization staff only. Sign in with your work account to continue.</>}
       onSignIn={handleSignIn}
     />
   );
