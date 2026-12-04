@@ -2,7 +2,7 @@
  * EvaluationPage.tsx — Layer evaluation/approval interface.
  * Route: /eval/:token (public) or /eval/:formSlug/:responseId/:layerNumber (365)
  */
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { useMsal, useIsAuthenticated } from "@azure/msal-react";
 import { InteractionStatus } from "@azure/msal-browser";
@@ -14,7 +14,9 @@ import "../native/native-form.css";
 import { getLayerResponseData, updateLayerStatus, submitEvaluationData, getFormConfigByTitle, spGet, spPatch, readMatrixChildItems, triggerApprovalNotification } from "../utils/formBuilderSP";
 import { buildLayerReviewLink, describeMissingReviewLink } from "../utils/layerReviewLink";
 import { linkTokenField, mintLinkToken } from "../utils/linkToken";
-import { formatExpiry, isPermitExpired, parseValidityRule, resolvePermitExpiry, VALIDITY_RULE_COLUMN } from "../../api/_utils/permitValidity";
+import { formatExpiry, formatExpiryWithDay, isPermitExpired, parseValidityRule, resolvePermitExpiry, toMalaysiaDateTimeLocal, VALIDITY_RULE_COLUMN } from "../../api/_utils/permitValidity";
+import { FieldNotesProvider, type FieldNotes } from "../native/fieldNotes";
+import { findValidTillField, permitEndFromRecord } from "../utils/permitTerm";
 import { appBaseUrl } from "../config/appBaseUrl";
 import type { MatrixColumnDef } from "../utils/formBuilderSP";
 import { SP_LAYER_STATUS, normalizeLayerStatus } from "../utils/statusConstants";
@@ -451,6 +453,25 @@ export default function EvaluationPage() {
 
   const placeholderForm = useMemo(() => parseForm(null), []);
   const evalRuntime = useNativeForm(evalForm ?? placeholderForm);
+
+  // Permit To Work, layer 1: "PTW VALID TILL" opens holding arrival + No of
+  // Days from the submission. Filled once, and only while blank, so whatever
+  // the reviewer types or clears afterwards stands.
+  const validTill = useMemo(() => (evalForm ? findValidTillField(evalForm.questions) : null), [evalForm]);
+  const permitTerm = useMemo(() => permitEndFromRecord(responseData), [responseData]);
+  const suggestedValidTill = validTill && permitTerm
+    ? (validTill.inputType === "date" ? toMalaysiaDateTimeLocal(permitTerm.end).slice(0, 10) : toMalaysiaDateTimeLocal(permitTerm.end))
+    : "";
+  const seededValidTillFor = useRef<NativeForm | null>(null);
+  useEffect(() => {
+    if (!evalForm || !validTill || !suggestedValidTill || seededValidTillFor.current === evalForm) return;
+    seededValidTillFor.current = evalForm;
+    const current = evalRuntime.getValue(validTill.name);
+    if (current === undefined || current === null || current === "") evalRuntime.setValue(validTill.name, suggestedValidTill);
+  }, [evalForm, validTill, suggestedValidTill, evalRuntime]);
+  const evalFieldNotes: FieldNotes = validTill && permitTerm
+    ? { [validTill.name]: `Suggested from arrival + ${permitTerm.days} day${permitTerm.days === 1 ? "" : "s"}: ${formatExpiryWithDay(permitTerm.end)}. You can change it.` }
+    : {};
 
   // A plain approval layer asks nothing, so it is ready as soon as it loads.
   // An evaluation layer is ready once every required question has an answer —
@@ -1332,7 +1353,9 @@ export default function EvaluationPage() {
               <>
                 {isEvaluation && (
                   evalForm ? (
-                    <NativeFormView runtime={evalRuntime} />
+                    <FieldNotesProvider notes={evalFieldNotes}>
+                      <NativeFormView runtime={evalRuntime} />
+                    </FieldNotesProvider>
                   ) : (
                     <div style={{ fontSize: 14, lineHeight: 1.55, color: COLORS.redInk, background: COLORS.redPale, borderRadius: 16, padding: 14 }}>
                       This evaluation layer has no configured fields. Ask a form builder superuser to update the layer configuration.

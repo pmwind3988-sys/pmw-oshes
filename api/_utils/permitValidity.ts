@@ -154,3 +154,33 @@ export function formatExpiry(date: Date): string {
   const minute = String(local.getUTCMinutes()).padStart(2, "0");
   return `${local.getUTCDate()} ${months[local.getUTCMonth()]} ${local.getUTCFullYear()}, ${hour12}:${minute} ${hour24 < 12 ? "AM" : "PM"}`;
 }
+
+/**
+ * When a permit's own term ends: its start plus "No of Days", in whole 24-hour
+ * days, **without** the admin's buffer days. This is the date someone filling
+ * in or signing the permit means by "valid until"; the buffer is only grace
+ * before the app locks it.
+ *
+ * `null` until both answers are usable, so nothing is guessed from half a form.
+ */
+export function estimatePermitEnd(startValue: unknown, daysValue: unknown): Date | null {
+  const start = readStartInstant(startValue);
+  const days = readDays(daysValue);
+  if (!start || days <= 0) return null;
+  return new Date(start.getTime() + days * DAY_MS);
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "Saturday, 5 Dec 2026, 6:28 AM" in Malaysian time. */
+export function formatExpiryWithDay(date: Date): string {
+  const local = new Date(date.getTime() + MALAYSIA_UTC_OFFSET_MS);
+  return `${WEEKDAYS[local.getUTCDay()]}, ${formatExpiry(date)}`;
+}
+
+/** The Malaysian wall-clock reading a date-and-time input takes: "2026-12-05T06:28". */
+export function toMalaysiaDateTimeLocal(date: Date): string {
+  const local = new Date(date.getTime() + MALAYSIA_UTC_OFFSET_MS);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}T${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`;
+}
