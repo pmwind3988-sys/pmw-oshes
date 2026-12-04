@@ -12,6 +12,9 @@ import NativeFormView from "../native/NativeForm";
 import { parseForm, type NativeForm } from "../native/schema";
 import { RememberedAnswersProvider, isPermitToWorkForm, rememberAnswers } from "../native/rememberedAnswers";
 import { useNativeForm } from "../native/useNativeForm";
+import { FieldNotesProvider, type FieldNotes } from "../native/fieldNotes";
+import { findPermitTermFields, permitEndFrom } from "../utils/permitTerm";
+import { formatExpiryWithDay } from "../../api/_utils/permitValidity";
 import "../native/native-form.css";
 
 import { fileQuestions, uniqueUploadFileName, uploadStamp } from "../utils/fileAttachments";
@@ -1093,6 +1096,17 @@ export default function DynamicFormPage() {
   const remembersAnswers = isPermitToWorkForm(formTitle, String(formData?.surveyJson?.title ?? ""), formId);
   const documentHeader = documentHeaderFromMeta(formData?.meta, formIdValue, formVersion);
 
+  // Permit To Work: once arrival and No of Days are both answered, say under
+  // No of Days when the permit would end.
+  const permitTermFields = useMemo(
+    () => (remembersAnswers && nativeForm ? findPermitTermFields(nativeForm.questions) : null),
+    [remembersAnswers, nativeForm],
+  );
+  const permitEnd = permitEndFrom(permitTermFields, runtime.values);
+  const fieldNotes: FieldNotes = permitTermFields && permitEnd
+    ? { [permitTermFields.days]: `Estimated expiry: ${formatExpiryWithDay(permitEnd)}` }
+    : {};
+
   useEffect(() => { document.title = formTitle ? `Form: ${formTitle}` : "Form — PMW OSHES"; }, [formTitle]);
 
   /**
@@ -2027,7 +2041,7 @@ export default function DynamicFormPage() {
                 <button type="button" onClick={handleSignOut} className="dfp-pill" style={{ ...pillGhost(t), minHeight: 36, padding: "0 14px", fontSize: 13 }}>Sign out</button>
               </div>
             )}
-            {formReady ? <div className="dfp-survey-wrap">{remembersAnswers ? <RememberedAnswersProvider formId={formId ?? ""}><NativeFormView runtime={runtime} dark={dark} /></RememberedAnswersProvider> : <NativeFormView runtime={runtime} dark={dark} />}</div> : !enrichedSurveyJson && formData && !error ? <div style={{ textAlign: "center", padding: 40, color: t.textMuted, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}><Spinner size={40} t={t} /><span>Preparing form…</span></div> : <div style={{ textAlign: "center", padding: 40, color: t.textMuted }}>Unable to render form.</div>}
+            {formReady ? <div className="dfp-survey-wrap"><FieldNotesProvider notes={fieldNotes}>{remembersAnswers ? <RememberedAnswersProvider formId={formId ?? ""}><NativeFormView runtime={runtime} dark={dark} /></RememberedAnswersProvider> : <NativeFormView runtime={runtime} dark={dark} />}</FieldNotesProvider></div> : !enrichedSurveyJson && formData && !error ? <div style={{ textAlign: "center", padding: 40, color: t.textMuted, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}><Spinner size={40} t={t} /><span>Preparing form…</span></div> : <div style={{ textAlign: "center", padding: 40, color: t.textMuted }}>Unable to render form.</div>}
             {formReady && runtime.isLastPage && (
               <>
                 <div className="dfp-pdpa-consent" style={{ background: pdpaConsentError ? t.redPale : t.offWhite, borderRadius: 24, padding: "16px 20px", marginTop: 18 }}>

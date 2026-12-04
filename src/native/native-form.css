@@ -298,6 +298,14 @@
   line-height: 1.55;
 }
 
+/* A host-supplied line under the control (e.g. a permit's end date). */
+.nf-note {
+  margin: 6px 0 0;
+  font-size: var(--nf-fs-help);
+  color: var(--nf-ink-soft);
+  line-height: 1.45;
+}
+
 .nf-error {
   display: flex;
   align-items: flex-start;
