@@ -292,12 +292,36 @@ account as usual.
     `rekod-pelawat-…`.
   - Columns: every column in "The two tables" above, choice values as their
     labels, times in Malaysia local time as `DD/MM/YYYY HH:mm`.
+- **Pagination, server-side.** The table loads one page at a time: 50 rows
+  (choice of 25 / 50 / 100), newest first. Bar under the table: "1–50 daripada
+  1,284", first / previous / page numbers / next / last. The server queries
+  Dataverse with FetchXML `page`/`count` and `returntotalrecordcount`, so each
+  page is one small request and the total is known. Changing a filter goes
+  back to page 1. Signatures are **not** loaded for the on-screen table
+  (a "Ada/Tiada" column instead); only the Excel export fetches them.
+- **Loading state.** While a page or an export is loading:
+  - the table shows skeleton rows (grey shimmering bars in the same column
+    layout, `prefers-reduced-motion` → no shimmer) with `aria-busy="true"`;
+  - every filter, page button and download button is `disabled`, and a
+    request already in flight is cancelled (`AbortController`) if a newer one
+    starts, so a late answer never overwrites a newer page;
+  - a download button shows a spinner and "Menyediakan fail…" until the file
+    is saved; a second click does nothing.
+  - On error: the message and a **Cuba lagi** (retry) button in place of the
+    rows; filters become usable again.
+- **Export** fetches every matching row (in pages of 500 behind the scenes,
+  progress "Memuat 1,000 / 1,284…") up to the 5,000-row cap.
+- The guard page follows the same rule: **Hantar**, **Keluar** and **Batal**
+  are disabled with a spinner while their request runs, so a double tap can
+  never save twice.
 - Data comes from a `records` action on `api/guard.ts`: it takes the
   caller's delegated SharePoint token (as `resolveFormBuilder` in
   `api/_utils/formBuilderAccess.ts` does), checks membership of the admin or
   auditor group, then queries Dataverse with the app credential. Without that
-  membership → 403. It pages through Dataverse (`@odata.nextLink`) and caps
-  at 5,000 rows, telling the page when the cap was hit.
+  membership → 403. Parameters: `kind`, `gate|all`, `from`, `to`, `page`,
+  `pageSize` (25/50/100, or 500 with `export=1` and `includeSignatures=1`).
+  Returns `{ rows, total, page, pageSize }`. Export stops at 5,000 rows and
+  the page says so when the cap is hit.
 
 ## Admin setup (one-time, written up for the user)
 
