@@ -42,20 +42,45 @@ describe("fetchRecords", () => {
 describe("fetchAllForExport", () => {
   const rowsOf = (n: number, sig = "Ada") => Array.from({ length: n }, (_, i) => ({ Masuk: `r${i}`, Tandatangan: sig }));
 
-  it("pages through 500 at a time, reporting progress, with signatures for Excel", async () => {
+  it("pages 20 at a time with signatures for Excel, until a short page", async () => {
+    const cols = ["Masuk", "Tandatangan"];
     fetchMock
-      .mockResolvedValueOnce(respond({ rows: rowsOf(500), total: 700, page: 1, pageSize: 500, columns: ["Masuk", "Tandatangan"] }))
-      .mockResolvedValueOnce(respond({ rows: rowsOf(200), total: 700, page: 2, pageSize: 500, columns: ["Masuk", "Tandatangan"] }));
+      .mockResolvedValueOnce(respond({ rows: rowsOf(20), total: 45, page: 1, pageSize: 20, columns: cols }))
+      .mockResolvedValueOnce(respond({ rows: rowsOf(20), total: 45, page: 2, pageSize: 20, columns: cols }))
+      .mockResolvedValueOnce(respond({ rows: rowsOf(5), total: 45, page: 3, pageSize: 20, columns: cols }));
     const progress: [number, number][] = [];
     const out = await fetchAllForExport({ ...filters, includeSignatures: true }, (l, t) => progress.push([l, t]));
-    expect(out.rows).toHaveLength(700);
+    expect(out.rows).toHaveLength(45);
     expect(out.rows[0]).toEqual(["r0", "Ada"]);
-    expect(out.columns).toEqual(["Masuk", "Tandatangan"]);
+    expect(out.columns).toEqual(cols);
     expect(out.capped).toBe(false);
-    expect(progress).toEqual([[500, 700], [700, 700]]);
+    expect(progress).toEqual([[20, 45], [40, 45], [45, 45]]);
     const urls = fetchMock.mock.calls.map((c) => c[0] as string);
-    expect(urls[0]).toContain("page=1&pageSize=500&export=1&includeSignatures=1");
-    expect(urls[1]).toContain("page=2&pageSize=500");
+    expect(urls).toHaveLength(3);
+    expect(urls[0]).toContain("page=1&pageSize=20&export=1&includeSignatures=1");
+    expect(urls[1]).toContain("page=2&pageSize=20");
+    expect(urls[2]).toContain("page=3&pageSize=20");
+  });
+
+  it("stops at a short page even when the count promised more (500 for CSV)", async () => {
+    const cols = ["Masuk", "Tandatangan"];
+    fetchMock
+      .mockResolvedValueOnce(respond({ rows: rowsOf(500), total: 900, page: 1, pageSize: 500, columns: cols }))
+      .mockResolvedValueOnce(respond({ rows: rowsOf(100), total: 900, page: 2, pageSize: 500, columns: cols }));
+    const out = await fetchAllForExport({ ...filters, includeSignatures: false }, () => {});
+    expect(out.rows).toHaveLength(600);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toContain("pageSize=500");
+  });
+
+  it("passes the abort signal to every request", async () => {
+    const cols = ["Masuk", "Tandatangan"];
+    fetchMock
+      .mockResolvedValueOnce(respond({ rows: rowsOf(20), total: 25, page: 1, pageSize: 20, columns: cols }))
+      .mockResolvedValueOnce(respond({ rows: rowsOf(5), total: 25, page: 2, pageSize: 20, columns: cols }));
+    const signal = new AbortController().signal;
+    await fetchAllForExport({ ...filters, includeSignatures: true }, () => {}, signal);
+    for (const c of fetchMock.mock.calls) expect((c[1] as RequestInit).signal).toBe(signal);
   });
 
   it("leaves signatures out for CSV", async () => {

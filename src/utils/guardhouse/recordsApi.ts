@@ -39,6 +39,8 @@ export interface RecordsPage {
 /** Dataverse stops counting at 5,000, and exports stop there too. */
 export const COUNT_CAP = 5000;
 const EXPORT_PAGE_SIZE = 500;
+/** Signature pictures are large; 20 rows keep each response under Vercel's 4.5 MB limit. */
+const SIGNATURE_EXPORT_PAGE_SIZE = 20;
 
 async function delegatedToken(): Promise<string> {
   const account = msalInstance.getActiveAccount() ?? msalInstance.getAllAccounts()[0];
@@ -67,21 +69,27 @@ export function fetchRecords(params: RecordsParams, signal: AbortSignal): Promis
 }
 
 /**
- * Every matching record, 500 at a time, up to 5,000. With `includeSignatures`
- * the signature cells are PNG data URLs (for Excel pictures).
+ * Every matching record, up to 5,000: 500 at a time, or 20 at a time with
+ * `includeSignatures`, where the signature cells are PNG data URLs (for Excel
+ * pictures). Pass `signal` to stop early.
  */
 export async function fetchAllForExport(
   params: RecordsFilters & { includeSignatures: boolean },
   onProgress: (loaded: number, total: number) => void,
+  signal?: AbortSignal,
 ): Promise<{ columns: string[]; rows: string[][]; capped: boolean }> {
+  const pageSize = params.includeSignatures ? SIGNATURE_EXPORT_PAGE_SIZE : EXPORT_PAGE_SIZE;
   const chunk = (page: number) =>
-    getPage({
-      ...filterQuery(params),
-      page: String(page),
-      pageSize: String(EXPORT_PAGE_SIZE),
-      export: "1",
-      ...(params.includeSignatures ? { includeSignatures: "1" } : {}),
-    });
+    getPage(
+      {
+        ...filterQuery(params),
+        page: String(page),
+        pageSize: String(pageSize),
+        export: "1",
+        ...(params.includeSignatures ? { includeSignatures: "1" } : {}),
+      },
+      signal,
+    );
 
   const first = await chunk(1);
   const { columns } = first;
@@ -94,7 +102,7 @@ export async function fetchAllForExport(
 
   add(first);
   // A short page means Dataverse has nothing more, whatever the count said.
-  for (let page = 2, last = first; rows.length < goal && last.rows.length === EXPORT_PAGE_SIZE; page++) {
+  for (let page = 2, last = first; rows.length < goal && last.rows.length === pageSize; page++) {
     last = await chunk(page);
     add(last);
   }

@@ -8,7 +8,13 @@ vi.mock("../../utils/guardhouse/recordsApi", () => ({
   fetchAllForExport: vi.fn(),
 }));
 
-import { fetchRecords } from "../../utils/guardhouse/recordsApi";
+vi.mock("../../utils/xlsxTable", () => ({
+  buildXlsxTable: vi.fn(async () => new Blob(["x"])),
+  downloadBlob: vi.fn(),
+}));
+
+import { fetchAllForExport, fetchRecords } from "../../utils/guardhouse/recordsApi";
+import { downloadBlob } from "../../utils/xlsxTable";
 import { RecordsView, clampRange, createRecordsController, type RecordsController } from "./GuardhouseRecordsScreen";
 
 /**
@@ -165,6 +171,25 @@ describe("Rekod Pengawal on error", () => {
     expect(lastParams()).toMatchObject({ page: 2 });
     await flush();
     expect(controller.getState().status).toBe("ready");
+  });
+});
+
+describe("Rekod Pengawal download", () => {
+  it("is cancelled when the screen closes, and no file is saved", async () => {
+    fetchMock.mockResolvedValue(pageOf("A"));
+    controller.start();
+    await flush();
+    const done = deferred<{ columns: string[]; rows: string[][]; capped: boolean }>();
+    vi.mocked(fetchAllForExport).mockReturnValue(done.promise);
+    vi.mocked(downloadBlob).mockClear();
+    const running = controller.download("xlsx");
+    const signal = vi.mocked(fetchAllForExport).mock.calls.at(-1)![2] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    controller.dispose();
+    expect(signal.aborted).toBe(true);
+    done.resolve({ columns: ["Masuk"], rows: [["x"]], capped: false });
+    await running;
+    expect(downloadBlob).not.toHaveBeenCalled();
   });
 });
 

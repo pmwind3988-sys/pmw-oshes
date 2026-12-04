@@ -117,6 +117,7 @@ export function createRecordsController(initial: RecordsFilters) {
   };
   const listeners = new Set<() => void>();
   let inflight: AbortController | null = null;
+  let exportCtrl: AbortController | null = null;
 
   const set = (patch: Partial<RecordsState>) => {
     state = { ...state, ...patch };
@@ -150,10 +151,12 @@ export function createRecordsController(initial: RecordsFilters) {
       return () => { listeners.delete(listener); };
     },
     start: load,
-    /** Cancels the page request in flight (the screen is closing). */
+    /** Cancels the page request and any download in flight (the screen is closing). */
     dispose() {
       inflight?.abort();
       inflight = null;
+      exportCtrl?.abort();
+      exportCtrl = null;
     },
     /** A filter changed: back to page 1. A cleared or invalid date is ignored. */
     setFilters(patch: Partial<RecordsFilters>) {
@@ -177,18 +180,26 @@ export function createRecordsController(initial: RecordsFilters) {
       if (state.exporting || state.status === "loading") return;
       const { filters } = state;
       set({ exporting: { format, loaded: 0, total: Math.min(state.data?.total ?? 0, COUNT_CAP) }, exportError: "", capped: false });
+      const ctrl = new AbortController();
+      exportCtrl = ctrl;
       try {
         const result = await fetchAllForExport(
           { ...filters, includeSignatures: format === "xlsx" },
-          (loaded, total) => set({ exporting: { format, loaded, total } }),
+          (loaded, total) => { if (!ctrl.signal.aborted) set({ exporting: { format, loaded, total } }); },
+          ctrl.signal,
         );
+        if (ctrl.signal.aborted) return;
         const name = exportFileName(filters.kind, filters.gate, filters.from, filters.to, format);
         const blob = format === "xlsx"
           ? await buildXlsxTable(result.columns, result.rows, filters.kind === "contractor" ? "Kenderaan" : "Pelawat")
           : new Blob([guardhouseCsv(result.columns, result.rows)], { type: "text/csv;charset=utf-8" });
+        if (ctrl.signal.aborted) return;
         downloadBlob(blob, name);
+        exportCtrl = null;
         set({ exporting: null, capped: result.capped });
       } catch (e) {
+        if (ctrl.signal.aborted) return;
+        exportCtrl = null;
         set({ exporting: null, exportError: messageOf(e, "Fail tidak dapat disediakan.") });
       }
     },

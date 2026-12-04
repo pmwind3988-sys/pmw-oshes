@@ -217,6 +217,9 @@ describe("guard handler: records", () => {
     expect((await call({ from: "2026-09-04", to: "2026-12-04", gate: "all" })).status).toBe(200);
     expect((await call({ from: "2026-09-03", to: "2026-12-04" })).status).toBe(400);
     expect((await call({ pageSize: "500", export: "1", includeSignatures: "1" })).status).toBe(200);
+    // Signature exports are fetched 20 at a time to stay under the response size limit.
+    expect((await call({ pageSize: "20", export: "1", includeSignatures: "1" })).status).toBe(200);
+    expect((await call({ pageSize: "20" })).status).toBe(400);
   });
 
   it("never returns Dataverse error text", async () => {

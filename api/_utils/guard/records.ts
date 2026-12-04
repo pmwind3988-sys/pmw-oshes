@@ -176,6 +176,8 @@ export function mytRange(from: unknown, to: unknown): { fromIso: string; toIso: 
 
 const PAGE_SIZES = [25, 50, 100];
 export const EXPORT_PAGE_SIZE = 500;
+/** Signature exports carry PNGs, so they page small to stay under the 4.5 MB response limit. */
+export const SIGNATURE_EXPORT_PAGE_SIZE = 20;
 
 /** Page number and size from the query, or null when not allowed. */
 export function parsePaging(
@@ -187,7 +189,7 @@ export function parsePaging(
   const page = Number(query.page ?? 1);
   const pageSize = Number(query.pageSize ?? 50);
   if (!Number.isInteger(page) || page < 1) return null;
-  const allowed = exporting ? [EXPORT_PAGE_SIZE] : PAGE_SIZES;
+  const allowed = exporting ? [EXPORT_PAGE_SIZE, SIGNATURE_EXPORT_PAGE_SIZE] : PAGE_SIZES;
   if (!allowed.includes(pageSize)) return null;
   return { page, pageSize, includeSignatures };
 }
