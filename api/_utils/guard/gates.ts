@@ -45,3 +45,29 @@ export function isGateKey(v: unknown): v is GateKey {
 export function gateChoices(kind: GuardKind, gate: GateKey): number[] {
   return [...GATE_CHOICES[kind][gate]];
 }
+
+/** Choice labels for each table's purpose-of-visit column (contractor `cr336_purposeofvisit`, visitor `cr336_purposeofvisiting`). */
+export const PURPOSE_LABELS: Record<GuardKind, Record<number, string>> = {
+  contractor: {
+    471810000: "Loading Pole",
+    471810001: "Cement",
+    471810002: "Sand & Chipping",
+    471810003: "Store",
+    471810004: "Maintenance",
+    471810005: "Scrap & Garbage",
+    471810006: "Lain-Lain Tugasan",
+    471810007: "Construction Works",
+  },
+  visitor: {
+    471810000: "Meeting",
+    471810001: "Training",
+    471810002: "Service visit",
+    471810003: "Interview",
+    471810004: "Others",
+    471810005: "TNB FAT",
+  },
+};
+
+export function purposeLabel(kind: GuardKind, value: unknown): string {
+  return typeof value === "number" ? (PURPOSE_LABELS[kind][value] ?? "") : "";
+}

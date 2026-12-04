@@ -1,0 +1,313 @@
+import { describe, expect, it, vi } from "vitest";
+import { DataverseConflict, type DataverseClient } from "./dataverse.js";
+import { handleGuard, type GuardDeps, type GuardRequest } from "./handler.js";
+import { issueSession, createLoginBrake } from "./session.js";
+import { createDataverseGuardStore, type Detail, type GuardStore } from "./store.js";
+
+vi.mock("../logger.js", () => ({ logError: vi.fn(), logWarn: vi.fn(), logInfo: vi.fn() }));
+
+const SECRET = "s".repeat(32);
+const PASSWORD = "correct horse";
+const NOW = new Date("2026-12-04T07:50:00Z");
+const ID = "11111111-2222-3333-4444-555555555555";
+const COOKIE = `guard_session=${issueSession(SECRET, PASSWORD, NOW)}`;
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
+const ETAG = 'W/"1"';
+
+function contractor(extra: Detail = {}): Detail {
+  return {
+    cr336_lokasi: 471810002,
+    createdon: "2026-12-04T07:00:00Z",
+    cr336_namapengawalbertugas: null,
+    cr336_masakeluarkenderaan: null,
+    ...extra,
+  };
+}
+
+function visitor(extra: Detail = {}): Detail {
+  return {
+    cr336_location: 471810002,
+    createdon: "2026-12-04T07:00:00Z",
+    cr336_nopass: null,
+    cr336_timeout: null,
+    ...extra,
+  };
+}
+
+function setup(record: Detail | null = contractor(), now = NOW) {
+  const store = {
+    list: vi.fn(async () => ({ waiting: [], inside: [] })),
+    get: vi.fn(async () => (record ? { record, etag: ETAG } : null)),
+    patch: vi.fn(async () => undefined),
+  } satisfies GuardStore;
+  const sleep = vi.fn(async () => undefined);
+  const deps: GuardDeps = {
+    store,
+    password: PASSWORD,
+    secret: SECRET,
+    brake: createLoginBrake(),
+    now: () => now,
+    sleep,
+  };
+  const call = (over: Partial<GuardRequest> & { action?: string }) => {
+    const { action, body, query, ...rest } = over;
+    const method = rest.method ?? "POST";
+    return handleGuard(
+      {
+        method,
+        body: method === "POST" ? { action, ...(body as object) } : undefined,
+        query: method === "GET" ? { action: action ?? "", ...query } : (query ?? {}),
+        cookie: COOKIE,
+        ip: "1.1.1.1",
+        ...rest,
+      },
+      deps,
+    );
+  };
+  return { store, sleep, deps, call };
+}
+
+describe("guard handler: auth", () => {
+  it("answers 401 to every action but login when there is no cookie", async () => {
+    const { call, store } = setup();
+    for (const [action, method] of [
+      ["logout", "POST"],
+      ["list", "GET"],
+      ["get", "GET"],
+      ["guard", "POST"],
+      ["exit", "POST"],
+      ["undo-exit", "POST"],
+    ] as const) {
+      const res = await call({ action, method, cookie: undefined, query: { kind: "contractor", gate: "f3", id: ID } });
+      expect(res.status).toBe(401);
+    }
+    expect(store.get).not.toHaveBeenCalled();
+  });
+
+  it("logs in with the right password and sets the cookie", async () => {
+    const { call, sleep } = setup();
+    const res = await call({ action: "login", cookie: undefined, body: { password: PASSWORD } });
+    expect(res.status).toBe(200);
+    expect(res.setCookie).toContain("guard_session=");
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("delays a wrong password by 1 s, and blocks the 6th try with 429 without delay", async () => {
+    const { call, sleep } = setup();
+    for (let i = 0; i < 5; i++) {
+      const res = await call({ action: "login", cookie: undefined, body: { password: "nope" } });
+      expect(res.status).toBe(401);
+    }
+    expect(sleep).toHaveBeenCalledTimes(5);
+    expect(sleep).toHaveBeenCalledWith(1000);
+    const sixth = await call({ action: "login", cookie: undefined, body: { password: PASSWORD } });
+    expect(sixth.status).toBe(429);
+    expect(sleep).toHaveBeenCalledTimes(5);
+  });
+
+  it("logout clears the cookie", async () => {
+    const { call } = setup();
+    const res = await call({ action: "logout" });
+    expect(res.status).toBe(200);
+    expect(res.setCookie).toContain("Max-Age=0");
+  });
+});
+
+describe("guard handler: list and get", () => {
+  it("asks the store for the last 24 hours of the gate", async () => {
+    const { call, store } = setup();
+    const res = await call({ action: "list", method: "GET", query: { kind: "contractor", gate: "f3" } });
+    expect(res.status).toBe(200);
+    expect(store.list).toHaveBeenCalledWith("contractor", "f3", "2026-12-03T07:50:00.000Z");
+  });
+
+  it("returns the record with its purpose label and no odata annotations", async () => {
+    const { call } = setup(contractor({ cr336_purposeofvisit: 471810001, "@odata.etag": "x" }));
+    const res = await call({ action: "get", method: "GET", query: { kind: "contractor", gate: "f3", id: ID } });
+    expect(res.status).toBe(200);
+    const record = (res.body as { record: Detail }).record;
+    expect(record.purposeLabel).toBe("Cement");
+    expect(record).not.toHaveProperty("@odata.etag");
+  });
+
+  it("answers 404 for a record outside the gate, older than 24 h, or missing", async () => {
+    const q = { kind: "contractor", gate: "f3", id: ID };
+    const wrongGate = setup(contractor({ cr336_lokasi: 471810003 }));
+    expect((await wrongGate.call({ action: "get", method: "GET", query: q })).status).toBe(404);
+    const old = setup(contractor({ createdon: "2026-12-03T07:49:59Z" }));
+    expect((await old.call({ action: "get", method: "GET", query: q })).status).toBe(404);
+    const missing = setup(null);
+    expect((await missing.call({ action: "get", method: "GET", query: q })).status).toBe(404);
+  });
+
+  it("answers 400 for a bad id, gate or kind", async () => {
+    const { call, store } = setup();
+    const get = (query: Record<string, string>) => call({ action: "get", method: "GET", query });
+    expect((await get({ kind: "contractor", gate: "f3", id: "not-a-guid" })).status).toBe(400);
+    expect((await get({ kind: "contractor", gate: "f9", id: ID })).status).toBe(400);
+    expect((await get({ kind: "alien", gate: "f3", id: ID })).status).toBe(400);
+    expect((await call({ action: "list", method: "GET", query: { kind: "alien", gate: "f3" } })).status).toBe(400);
+    expect(store.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("guard handler: guard section", () => {
+  const base = { kind: "contractor", id: ID, gate: "f3" };
+
+  it("writes exactly the six allow-listed columns and drops unknown fields", async () => {
+    const { call, store } = setup();
+    const res = await call({
+      action: "guard",
+      body: { ...base, guardName: "  Ali ", helmet: true, shoe: false, longPants: true, pass: "P1", signature: PNG, cr336_fullname52ed: "x", evil: 1 },
+    });
+    expect(res.status).toBe(200);
+    expect(store.patch).toHaveBeenCalledWith(
+      "contractor",
+      ID,
+      {
+        cr336_namapengawalbertugas: "Ali",
+        cr336_safetyhelmet: true,
+        cr336_safetyshoe: false,
+        cr336_longpants: true,
+        cr336_nopass: "P1",
+        cr336_guardsign: PNG,
+      },
+      ETAG,
+    );
+  });
+
+  it("rejects blank name, long pass, bad or oversized signature", async () => {
+    const cases: Record<string, unknown>[] = [
+      { guardName: "  " },
+      { guardName: "Ali", pass: "x".repeat(101) },
+      { guardName: "Ali", signature: "data:image/jpeg;base64,AAAA" },
+      { guardName: "Ali", signature: "hello" },
+      { guardName: "Ali", signature: `data:image/png;base64,${"A".repeat(200_000)}` },
+    ];
+    for (const extra of cases) {
+      const { call, store } = setup();
+      expect((await call({ action: "guard", body: { ...base, ...extra } })).status).toBe(400);
+      expect(store.patch).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuses with 409 when the guard name is already filled", async () => {
+    const { call, store } = setup(contractor({ cr336_namapengawalbertugas: "Siti" }));
+    const res = await call({ action: "guard", body: { ...base, guardName: "Ali" } });
+    expect(res.status).toBe(409);
+    expect(store.patch).not.toHaveBeenCalled();
+  });
+
+  it("visitor: blank pass is 400; otherwise writes only cr336_nopass", async () => {
+    const vbase = { kind: "visitor", id: ID, gate: "f3" };
+    const blank = setup(visitor());
+    expect((await blank.call({ action: "guard", body: { ...vbase, pass: "  " } })).status).toBe(400);
+    const ok = setup(visitor());
+    const res = await ok.call({ action: "guard", body: { ...vbase, pass: " V7 ", guardName: "Ali", helmet: true } });
+    expect(res.status).toBe(200);
+    expect(ok.store.patch).toHaveBeenCalledWith("visitor", ID, { cr336_nopass: "V7" }, ETAG);
+  });
+
+  it("turns a store conflict into 409 with the plain message", async () => {
+    const { call, store } = setup();
+    store.patch.mockRejectedValueOnce(new DataverseConflict());
+    const res = await call({ action: "guard", body: { ...base, guardName: "Ali" } });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "Sudah dikemas kini oleh peranti lain." });
+  });
+
+  it("does not leak a store error's message", async () => {
+    const { call, store } = setup();
+    store.patch.mockRejectedValueOnce(new Error("Dataverse PATCH 500: Ahmad bin Ali 0123456789"));
+    const res = await call({ action: "guard", body: { ...base, guardName: "Ali" } });
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(res.body)).not.toContain("Ahmad");
+  });
+});
+
+describe("guard handler: exit and undo", () => {
+  const body = { kind: "contractor", id: ID, gate: "f3" };
+
+  it("writes a contractor exit as Malaysia wall-clock and returns it", async () => {
+    const { call, store } = setup();
+    const res = await call({ action: "exit", body });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ at: "2026-12-04T15:50:00.000Z" });
+    expect(store.patch).toHaveBeenCalledWith(
+      "contractor",
+      ID,
+      { cr336_masakeluarkenderaan: "2026-12-04T15:50:00.000Z" },
+      ETAG,
+    );
+  });
+
+  it("writes a visitor exit as true UTC", async () => {
+    const { call, store } = setup(visitor());
+    const res = await call({ action: "exit", body: { ...body, kind: "visitor" } });
+    expect(res.body).toEqual({ at: "2026-12-04T07:50:00.000Z" });
+    expect(store.patch).toHaveBeenCalledWith("visitor", ID, { cr336_timeout: "2026-12-04T07:50:00.000Z" }, ETAG);
+  });
+
+  it("refuses a second exit with 409", async () => {
+    const { call, store } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:40:00Z" }));
+    expect((await call({ action: "exit", body })).status).toBe(409);
+    expect(store.patch).not.toHaveBeenCalled();
+  });
+
+  it("undo within 120 s with the matching value writes null", async () => {
+    // Dataverse returns the value without milliseconds; it must still match.
+    const { call, store } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:48:00Z" }));
+    const res = await call({ action: "undo-exit", body: { ...body, at: "2026-12-04T15:48:00.000Z" } });
+    expect(res.status).toBe(200);
+    expect(store.patch).toHaveBeenCalledWith("contractor", ID, { cr336_masakeluarkenderaan: null }, ETAG);
+  });
+
+  it("undo refuses a different stored value or one older than 120 s", async () => {
+    const other = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:49:00Z" }));
+    expect((await other.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T15:48:00.000Z" } })).status).toBe(409);
+    const late = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:47:59Z" }));
+    expect((await late.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T15:47:59.000Z" } })).status).toBe(409);
+    const cleared = setup(contractor());
+    expect((await cleared.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T15:48:00.000Z" } })).status).toBe(409);
+    for (const s of [other, late, cleared]) expect(s.store.patch).not.toHaveBeenCalled();
+  });
+
+  it("undo needs a valid `at`", async () => {
+    const { call } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:48:00Z" }));
+    expect((await call({ action: "undo-exit", body })).status).toBe(400);
+  });
+});
+
+describe("dataverse guard store", () => {
+  function fakeClient(rows: Detail[]) {
+    const get = vi.fn(async () => ({ body: { value: rows } as unknown, etag: ETAG }));
+    const client = { get, patch: vi.fn(), fetchXml: vi.fn() } as unknown as DataverseClient;
+    return { client, get };
+  }
+
+  it("builds the gate filter and splits waiting from inside", async () => {
+    const { client, get } = fakeClient([
+      { cr336_companyemployeedetails52edid: "a", cr336_vehiclenumber52ed: "WDU 1", cr336_companyname52ed: "ABC", cr336_purposeofvisit: 471810001, cr336_masakemasukankenderaan: "2026-12-04T15:37:00Z", cr336_namapengawalbertugas: null, cr336_masakeluarkenderaan: null },
+      { cr336_companyemployeedetails52edid: "b", cr336_vehiclenumber52ed: "JKL 2", cr336_companyname52ed: "XYZ", cr336_namapengawalbertugas: "Ali", cr336_masakeluarkenderaan: null },
+      { cr336_companyemployeedetails52edid: "c", cr336_namapengawalbertugas: "Ali", cr336_masakeluarkenderaan: "2026-12-04T10:00:00Z" },
+    ]);
+    const out = await createDataverseGuardStore(client).list("contractor", "f1f2", "2026-12-03T07:50:00.000Z");
+    expect(out.waiting).toEqual([{ id: "a", title: "WDU 1", subtitle: "ABC · Cement", time: "04/12/2026 15:37" }]);
+    expect(out.inside.map((r) => r.id)).toEqual(["b"]);
+    const path = (get.mock.calls[0] as unknown as [string])[0];
+    expect(decodeURIComponent(path)).toContain(
+      "$filter=(cr336_lokasi eq 471810000 or cr336_lokasi eq 471810001) and createdon ge 2026-12-03T07:50:00.000Z",
+    );
+    expect(path).toContain("$orderby=createdon desc&$top=200");
+    expect(path).not.toMatch(/signature|contactnumber|email52ed/);
+  });
+
+  it("returns null for a record Dataverse does not have", async () => {
+    const client = {
+      get: vi.fn(async () => {
+        throw new Error("Dataverse GET 404: {}");
+      }),
+    } as unknown as DataverseClient;
+    expect(await createDataverseGuardStore(client).get("visitor", ID)).toBeNull();
+  });
+});
