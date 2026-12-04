@@ -21,25 +21,29 @@ Until the steps below are done, the guard page shows
 ## 1. Let the app use Dataverse
 
 The OSHES app registration needs permission to read and write those two tables. This is
-done by adding it as an "application user" with a purpose-made role.
+done by creating a purpose-made role, then adding the app as an "application user" with
+that role.
 
-1. Open the **Power Platform admin centre** and choose the environment
-   `org07dd3269`.
-2. Go to **Settings → Users + permissions → Application users**.
-3. Choose **New app user**, then **Add an app**, and pick the OSHES app registration
-   (its client ID ends in `…f171`).
-4. Choose the **business unit**, then add a security role (next step) and **Create**.
-
-### Create the role "OSHES Guardhouse"
+### First, create the role "OSHES Guardhouse"
 
 Use a new role, not System Administrator, so the app can touch only what it needs.
 
-1. In the same **Settings → Users + permissions → Security roles**, choose **New role**
-   and name it **OSHES Guardhouse**.
-2. Give it **Read** and **Write** at **Organization** level on these two tables only:
+1. Open the **Power Platform admin centre** and choose the environment
+   `org07dd3269`.
+2. Go to **Settings → Users + permissions → Security roles**, choose **New role** and
+   name it **OSHES Guardhouse**.
+3. Give it **Read** and **Write** at **Organization** level on these two tables only:
    - **REKOD MASUK KELUAR**
    - **Visitor Data**
-3. Save the role, then assign it to the application user from the steps above.
+4. Save the role.
+
+### Then, add the application user
+
+1. In the same environment, go to **Settings → Users + permissions → Application users**.
+2. Choose **New app user**, then **Add an app**, and pick the OSHES app registration
+   (its client ID ends in `…f171`).
+3. Choose the **business unit**, add the security role **OSHES Guardhouse**, and
+   **Create**.
 
 ---
 
@@ -79,6 +83,10 @@ reads new values when it deploys, so skipping this step leaves the page unconfig
    the moment you tapped.
 5. Open **Rekod Pengawal** in the OSHES portal as an OSHES admin or auditor and confirm
    the same record is listed for today.
+6. On the guard page, tap **Keluar** on a record and then **Batal** within a minute, and
+   confirm the exit clears and the record is back in the list.
+7. In **Rekod Pengawal**, download **Excel** for a week of records and confirm the file
+   opens with the signature pictures.
 
 Remove or ignore any test records afterwards.
 
@@ -95,6 +103,9 @@ the new one. Do this whenever a guard leaves or the password may have been share
 widely. Changing `GUARD_SESSION_SECRET` also signs everyone out, and nothing else.
 
 Without a change, a sign-in lasts 12 hours.
+
+Five wrong passwords lock sign-in for 5 minutes. Several gate phones on the same mobile
+network may share one lockout, so if one phone is locked out the others may be too.
 
 ## The guard link
 

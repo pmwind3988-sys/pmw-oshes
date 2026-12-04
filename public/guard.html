@@ -231,6 +231,7 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     pending: {},          // ids with an exit request in flight
     listSeq: 0,
     detailSeq: 0,
+    signedIn: false,      // the server has accepted this page's session at least once
     detail: null,         // { kind, id, title }
     view: ""
   };
@@ -248,10 +249,14 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     return fetch(url, opts).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (body) {
         var r = { ok: res.ok, status: res.status, data: body, error: "" };
+        if (res.ok) state.signedIn = true;
         if (!res.ok) r.error = res.status === 429 ? MSG_LOCKED : (body && typeof body.error === "string" && body.error) || "Ralat pelayan.";
         if (res.status === 401 && action !== "login") {
           r.handled = true;
-          showSignin(false, MSG_EXPIRED);
+          // Only say "expired" when a session this page had was ended; a first visit just asks for the password.
+          var wasSignedIn = state.signedIn;
+          state.signedIn = false;
+          showSignin(false, wasSignedIn ? MSG_EXPIRED : "");
         }
         return r;
       });
@@ -509,21 +514,27 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     if (state.pending[row.id]) return;
     state.pending[row.id] = true;
     busy(btn, true);
+    if (!btn && state.view === "home" && state.kind === kind) renderLists();
     clearHomeError();
     call("exit", "POST", { kind: kind, id: row.id, gate: state.gate }).then(function (r) {
       delete state.pending[row.id];
       busy(btn, false);
       if (r.handled) return;
       if (r.ok) {
+        // Drop any older list response still on its way: it could bring this row back.
+        state.listSeq++;
         var list = state.lists[kind];
         if (list) list.inside = list.inside.filter(function (x) { return x.id !== row.id; });
         if (state.view === "home" && state.kind === kind) renderLists();
-        return startUndo(kind, row, r.data.at);
+        startUndo(kind, row, r.data.at);
+        return loadList();
       }
       if (r.status === 409 || r.status === 404) {
         homeError(r.error);
         return loadList();
       }
+      // The list may have redrawn mid-request with a spinning button; redraw without it.
+      if (state.view === "home" && state.kind === kind) renderLists();
       homeError(r.error, function () { doExit(kind, row, btn.isConnected ? btn : null); });
     });
   }
