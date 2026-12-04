@@ -205,7 +205,7 @@ folding routes together). Actions by `action` field:
   `${DATAVERSE_URL}/.default`, reusing the existing app registration
   (`SYSTEM_CLIENT_ID` / `SYSTEM_CLIENT_SECRET`) and the token cache pattern in
   `api/_utils/graphClient.ts`. New env var **`DATAVERSE_URL`**.
-- Writes are `PATCH` with `If-Match: *` (update only, never create), and only
+- Writes are `PATCH` with `If-Match: <etag read just before>` (update only, never create), and only
   the columns listed above. `guard` refuses if the guard section is already
   filled (another device got there first) and `exit` refuses if an exit time
   already exists — both return 409 and the page reloads the list.
