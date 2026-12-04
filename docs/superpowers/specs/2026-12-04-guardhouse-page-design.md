@@ -30,7 +30,8 @@ office staff keep seeing everything in the model-driven apps as before.
 - Creating arrival records. Drivers/contractors and visitors still create
   their own records through the existing arrival forms.
 - Editing the driver's or visitor's own answers.
-- Reports, history browsing, exports — those stay in the model-driven apps.
+- Reports, history browsing and exports **on the guard page**. Supervisors
+  export from the OSHES portal instead (see "Supervisor records and export").
 - Changing the Dataverse tables, views or forms.
 
 ## Anti-goals (would be a failure even if it "works")
@@ -267,6 +268,36 @@ exit time, ≈2,090 visitors with no time out), so "still inside" cannot mean
 "no exit time ever". Only records **created in the last 24 hours** appear.
 Older open records stay untouched in Dataverse and are handled in the
 model-driven app.
+
+## Supervisor records and export (added 2026-12-04)
+
+Exports are **not** on the guard page — the shared gate password keeps its
+24-hour limit. Supervisors sign in to the OSHES portal with their Microsoft
+account as usual.
+
+- New portal page **Rekod Pengawal** (route `/guardhouse-records`), in the
+  navigation for OSHES admins and auditors only (`VITE_OSHES_ADMIN_GROUP`,
+  `VITE_OSHES_AUDITOR_GROUP` — the same rule as the Smoking log).
+- Filters: table (Kenderaan/Kontraktor or Pelawat), gate (all, or one of the
+  four), date range by entry date in Malaysia time (default today, at most
+  92 days). Shows a table of the matching records, newest first.
+- **Muat turun Excel** and **Muat turun CSV** for what is on screen:
+  - Excel through the existing `src/utils/xlsxTable.ts`
+    (`buildXlsxTable` / `downloadBlob`): styled table, filter buttons, frozen
+    header, auto column width, wrapped text with auto row height,
+    signatures drawn as pictures.
+  - CSV through the existing `csvRow` (`src/utils/csv.ts`), with a UTF-8 BOM
+    so Excel opens Malay text correctly; signatures become `Ada`/`Tiada`.
+  - File names: `rekod-kenderaan-<gate>-<from>-<to>.xlsx` /
+    `rekod-pelawat-…`.
+  - Columns: every column in "The two tables" above, choice values as their
+    labels, times in Malaysia local time as `DD/MM/YYYY HH:mm`.
+- Data comes from a `records` action on `api/guard.ts`: it takes the
+  caller's delegated SharePoint token (as `resolveFormBuilder` in
+  `api/_utils/formBuilderAccess.ts` does), checks membership of the admin or
+  auditor group, then queries Dataverse with the app credential. Without that
+  membership → 403. It pages through Dataverse (`@odata.nextLink`) and caps
+  at 5,000 rows, telling the page when the cap was hit.
 
 ## Admin setup (one-time, written up for the user)
 
