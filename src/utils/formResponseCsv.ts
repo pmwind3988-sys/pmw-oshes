@@ -179,7 +179,7 @@ const BLANK_CELL: Cell = { csv: "", empty: true };
 const FORMULA_LEAD_RE = /^[=+\-@\t\r]/;
 const NUMBER_SHAPED_RE = /^[+-]?[\d\s()+-]*\d[\d\s()+-]*$/;
 
-function guardFormula(text: string): string {
+export function guardFormula(text: string): string {
   return FORMULA_LEAD_RE.test(text) && !NUMBER_SHAPED_RE.test(text) ? `'${text}` : text;
 }
 
