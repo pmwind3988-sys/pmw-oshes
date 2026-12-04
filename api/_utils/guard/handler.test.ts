@@ -43,6 +43,8 @@ function setup(record: Detail | null = contractor(), now = NOW) {
   const sleep = vi.fn(async () => undefined);
   const deps: GuardDeps = {
     store,
+    dataverse: { fetchXml: vi.fn() } as unknown as DataverseClient,
+    isMember: vi.fn(async () => false),
     password: PASSWORD,
     secret: SECRET,
     brake: createLoginBrake(),

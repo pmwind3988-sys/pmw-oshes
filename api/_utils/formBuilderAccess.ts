@@ -53,6 +53,77 @@ function loginNameEmail(loginName: string): string {
   return tail.includes("@") ? tail.toLowerCase() : "";
 }
 
+interface Membership {
+  member: boolean;
+  /** The caller's sign-in address (see resolveFormBuilder), whether or not they are a member. */
+  email: string | null;
+}
+
+/** Whether the caller (by delegated token) is in any of the groups. Failures to read deny. */
+async function checkMembership(accessToken: string, groups: string[], get: DelegatedGet): Promise<Membership> {
+  const denied: Membership = { member: false, email: null };
+
+  let currentUser: SharePointUser;
+  try {
+    currentUser = await get<SharePointUser>(accessToken, "/_api/web/currentuser?$select=Email,LoginName");
+  } catch (error) {
+    logWarn("api:form-builder-access", "Could not read the signed-in SharePoint user", {
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
+    return denied;
+  }
+
+  const currentEmail = String(currentUser.Email || "").trim().toLowerCase();
+  const currentLogin = String(currentUser.LoginName || "").trim().toLowerCase();
+  const currentLoginEmail = loginNameEmail(currentLogin);
+  const email = currentLoginEmail || currentEmail || null;
+
+  for (const group of groups) {
+    let members: { value?: SharePointUser[] };
+    try {
+      members = await get<{ value?: SharePointUser[] }>(
+        accessToken,
+        `/_api/web/sitegroups/getByName('${encodeURIComponent(group)}')/users?$select=LoginName,Email,UserPrincipalName`,
+      );
+    } catch (error) {
+      logWarn("api:form-builder-access", "Could not read form builder group membership", {
+        group,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
+      continue;
+    }
+
+    const isMember = (members.value || []).some((member) => {
+      const memberEmail = String(member.Email || "").trim().toLowerCase();
+      const upn = String(member.UserPrincipalName || "").trim().toLowerCase();
+      const login = String(member.LoginName || "").trim().toLowerCase();
+      const memberLoginEmail = loginNameEmail(login);
+      return (
+        (currentLogin !== "" && login === currentLogin) ||
+        (currentEmail !== "" && (memberEmail === currentEmail || upn === currentEmail || memberLoginEmail === currentEmail)) ||
+        (currentLoginEmail !== "" && (memberEmail === currentLoginEmail || upn === currentLoginEmail || memberLoginEmail === currentLoginEmail))
+      );
+    });
+    if (isMember) return { member: true, email };
+    logWarn("api:form-builder-access", "Account is not in the form builder group", { group });
+  }
+  return { member: false, email };
+}
+
+/**
+ * True when the caller (identified by their delegated SharePoint token) is in
+ * at least one of the named groups. Blank names are ignored; any failure denies.
+ */
+export async function isMemberOfAny(
+  accessToken: string,
+  groups: string[],
+  get: DelegatedGet = delegatedSharePointGet,
+): Promise<boolean> {
+  const names = groups.map((g) => g.trim()).filter(Boolean);
+  if (!accessToken.trim() || names.length === 0) return false;
+  return (await checkMembership(accessToken, names, get)).member;
+}
+
 /**
  * Resolves the caller to their sign-in address when they are a form builder,
  * or `null`.
@@ -76,50 +147,6 @@ export async function resolveFormBuilder(
     return null;
   }
 
-  let currentUser: SharePointUser;
-  try {
-    currentUser = await get<SharePointUser>(accessToken, "/_api/web/currentuser?$select=Email,LoginName");
-  } catch (error) {
-    logWarn("api:form-builder-access", "Could not read the signed-in SharePoint user", {
-      errorMessage: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
-
-  let members: { value?: SharePointUser[] };
-  try {
-    members = await get<{ value?: SharePointUser[] }>(
-      accessToken,
-      `/_api/web/sitegroups/getByName('${encodeURIComponent(group)}')/users?$select=LoginName,Email,UserPrincipalName`,
-    );
-  } catch (error) {
-    logWarn("api:form-builder-access", "Could not read form builder group membership", {
-      group,
-      errorMessage: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
-
-  const currentEmail = String(currentUser.Email || "").trim().toLowerCase();
-  const currentLogin = String(currentUser.LoginName || "").trim().toLowerCase();
-  const currentLoginEmail = loginNameEmail(currentLogin);
-
-  const isMember = (members.value || []).some((member) => {
-    const email = String(member.Email || "").trim().toLowerCase();
-    const upn = String(member.UserPrincipalName || "").trim().toLowerCase();
-    const login = String(member.LoginName || "").trim().toLowerCase();
-    const memberLoginEmail = loginNameEmail(login);
-    return (
-      (currentLogin !== "" && login === currentLogin) ||
-      (currentEmail !== "" && (email === currentEmail || upn === currentEmail || memberLoginEmail === currentEmail)) ||
-      (currentLoginEmail !== "" && (email === currentLoginEmail || upn === currentLoginEmail || memberLoginEmail === currentLoginEmail))
-    );
-  });
-
-  if (!isMember) {
-    logWarn("api:form-builder-access", "Account is not in the form builder group", { group });
-    return null;
-  }
-
-  return currentLoginEmail || currentEmail || null;
+  const { member, email } = await checkMembership(accessToken, [group], get);
+  return member ? email : null;
 }

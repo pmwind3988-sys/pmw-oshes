@@ -1,5 +1,5 @@
 import { logError } from "../logger.js";
-import { DataverseConflict } from "./dataverse.js";
+import { DataverseConflict, type DataverseClient } from "./dataverse.js";
 import { gateChoices, isGateKey, purposeLabel, TABLES, type GateKey, type GuardKind } from "./gates.js";
 import {
   checkPassword,
@@ -9,6 +9,7 @@ import {
   sessionCookie,
   type createLoginBrake,
 } from "./session.js";
+import { mapRecord, mytRange, parsePaging, buildRecordsFetchXml, RECORD_COLUMNS } from "./records.js";
 import { GUARD_FILLED_COLUMN, type Detail, type GuardStore } from "./store.js";
 import { exitValueFor, realTimeOfExit } from "./time.js";
 
@@ -17,11 +18,17 @@ export interface GuardRequest {
   query: Record<string, string>;
   body: unknown;
   cookie?: string;
+  /** The `Authorization` header: the supervisor's delegated SharePoint token as `Bearer <token>`. */
+  authorization?: string;
   ip: string;
 }
 
 export interface GuardDeps {
   store: GuardStore;
+  /** Dataverse access for the supervisor `records` action. */
+  dataverse: DataverseClient;
+  /** Whether the delegated token belongs to a member of any of the groups. */
+  isMember: (accessToken: string, groups: string[]) => Promise<boolean>;
   password: string;
   secret: string;
   brake: ReturnType<typeof createLoginBrake>;
@@ -139,6 +146,8 @@ async function dispatch(
     };
   }
 
+  if (action === "records") return records(req, deps);
+
   if (!readSession(req.cookie, deps.secret, deps.password, now)) return fail(401, "Sila log masuk.");
 
   if (action === "logout") {
@@ -209,4 +218,50 @@ async function dispatch(
   if (now.getTime() - realTimeOfExit(kind, stored).getTime() > UNDO_MS) return conflict();
   await deps.store.patch(kind, id, { [exitColumn]: null }, etag);
   return { status: 200, body: { ok: true } };
+}
+
+/** Group titles allowed to read the records: OSHES admins and auditors. */
+function supervisorGroups(): string[] {
+  const env = process.env;
+  return [
+    env.VITE_OSHES_ADMIN_GROUP || env.OSHES_ADMIN_GROUP || "",
+    env.VITE_OSHES_AUDITOR_GROUP || env.OSHES_AUDITOR_GROUP || "",
+  ]
+    .map((g) => g.trim())
+    .filter(Boolean);
+}
+
+/** Supervisor records: signed in to the portal with Microsoft (no guard cookie), admin or auditor only. */
+async function records(req: GuardRequest, deps: GuardDeps): Promise<GuardResponse> {
+  if (req.method !== "GET") return fail(405, "Kaedah tidak dibenarkan.");
+  const token = /^Bearer\s+(\S+)$/i.exec(req.authorization ?? "")?.[1] ?? "";
+  const groups = supervisorGroups();
+  if (!token || groups.length === 0 || !(await deps.isMember(token, groups))) {
+    return fail(403, "Akses ditolak.");
+  }
+
+  const q = req.query;
+  const kind = q.kind;
+  if (kind !== "contractor" && kind !== "visitor") return bad();
+  if (q.gate !== "all" && !isGateKey(q.gate)) return bad();
+  const range = mytRange(q.from, q.to);
+  const paging = parsePaging(q);
+  if (!range || !paging) return bad();
+
+  const xml = buildRecordsFetchXml(kind, {
+    gates: q.gate === "all" ? "all" : gateChoices(kind, q.gate as GateKey),
+    ...range,
+    ...paging,
+  });
+  const result = await deps.dataverse.fetchXml<Record<string, unknown>>(TABLES[kind].set, xml);
+  return {
+    status: 200,
+    body: {
+      rows: result.value.map((r) => mapRecord(kind, r, paging.includeSignatures)),
+      total: result.total,
+      page: paging.page,
+      pageSize: paging.pageSize,
+      columns: RECORD_COLUMNS[kind],
+    },
+  };
 }

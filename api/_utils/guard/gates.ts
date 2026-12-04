@@ -71,3 +71,26 @@ export const PURPOSE_LABELS: Record<GuardKind, Record<number, string>> = {
 export function purposeLabel(kind: GuardKind, value: unknown): string {
   return typeof value === "number" ? (PURPOSE_LABELS[kind][value] ?? "") : "";
 }
+
+/** Choice labels for each table's location column (contractor `cr336_lokasi`, visitor `cr336_location`). */
+export const LOCATION_LABELS: Record<GuardKind, Record<number, string>> = {
+  contractor: {
+    471810000: "F1",
+    471810001: "F2",
+    471810002: "F3",
+    471810003: "F4",
+    471810004: "Corporate",
+  },
+  visitor: {
+    471810000: "F1",
+    471810001: "F2",
+    471810002: "F3",
+    471810003: "F4",
+    471810004: "Office",
+    471810005: "PMW Corporate",
+  },
+};
+
+export function locationLabel(kind: GuardKind, value: unknown): string {
+  return typeof value === "number" ? (LOCATION_LABELS[kind][value] ?? "") : "";
+}
