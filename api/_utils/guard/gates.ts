@@ -1,0 +1,47 @@
+export type GuardKind = "contractor" | "visitor";
+export type GateKey = "f1f2" | "f3" | "f4" | "corporate";
+
+const GATE_KEYS: readonly GateKey[] = ["f1f2", "f3", "f4", "corporate"];
+
+export const TABLES: Record<
+  GuardKind,
+  { set: string; id: string; location: string; exit: string; created: "createdon" }
+> = {
+  contractor: {
+    set: "cr336_companyemployeedetails52eds",
+    id: "cr336_companyemployeedetails52edid",
+    location: "cr336_lokasi",
+    exit: "cr336_masakeluarkenderaan",
+    created: "createdon",
+  },
+  visitor: {
+    set: "cr336_visitordatas",
+    id: "cr336_visitordataid",
+    location: "cr336_location",
+    exit: "cr336_timeout",
+    created: "createdon",
+  },
+};
+
+const GATE_CHOICES: Record<GuardKind, Record<GateKey, number[]>> = {
+  contractor: {
+    f1f2: [471810000, 471810001],
+    f3: [471810002],
+    f4: [471810003],
+    corporate: [471810004],
+  },
+  visitor: {
+    f1f2: [471810000, 471810001, 471810004],
+    f3: [471810002],
+    f4: [471810003],
+    corporate: [471810005],
+  },
+};
+
+export function isGateKey(v: unknown): v is GateKey {
+  return typeof v === "string" && (GATE_KEYS as readonly string[]).includes(v);
+}
+
+export function gateChoices(kind: GuardKind, gate: GateKey): number[] {
+  return [...GATE_CHOICES[kind][gate]];
+}

@@ -62,7 +62,7 @@ function getClientSecretConfig(target: string): { tenantId: string; clientId: st
   return { tenantId, clientId, clientSecret: CLIENT_SECRET };
 }
 
-async function acquireClientCredentialsToken(scope: string, target: string): Promise<CachedAccessToken> {
+export async function acquireClientCredentialsToken(scope: string, target: string): Promise<CachedAccessToken> {
   const { tenantId, clientId, clientSecret } = getClientSecretConfig(target);
   const tokenUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
   const body = new URLSearchParams({
@@ -222,6 +222,17 @@ export async function getGraphToken(): Promise<string> {
 
   cachedGraphToken = await acquireClientCredentialsToken("https://graph.microsoft.com/.default", "Graph API");
   return cachedGraphToken.value;
+}
+
+const scopedTokenCache = new Map<string, CachedAccessToken>();
+
+/** Client-credentials token for any resource scope, cached per scope (Dataverse reuses this). */
+export async function getScopedToken(scope: string, target: string): Promise<string> {
+  const cached = scopedTokenCache.get(scope);
+  if (cached && cached.expiresAt - TOKEN_EXPIRY_BUFFER_MS > Date.now()) return cached.value;
+  const fresh = await acquireClientCredentialsToken(scope, target);
+  scopedTokenCache.set(scope, fresh);
+  return fresh.value;
 }
 
 export async function getSharePointToken(): Promise<string> {
