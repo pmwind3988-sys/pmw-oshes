@@ -279,7 +279,7 @@ account as usual.
   navigation for OSHES admins and auditors only (`VITE_OSHES_ADMIN_GROUP`,
   `VITE_OSHES_AUDITOR_GROUP` — the same rule as the Smoking log).
 - Filters: table (Kenderaan/Kontraktor or Pelawat), gate (all, or one of the
-  four), date range by entry date in Malaysia time (default today, at most
+  four), date range by record created date (= arrival) in Malaysia time (default today, at most
   92 days). Shows a table of the matching records, newest first.
 - **Muat turun Excel** and **Muat turun CSV** for what is on screen:
   - Excel through the existing `src/utils/xlsxTable.ts`
