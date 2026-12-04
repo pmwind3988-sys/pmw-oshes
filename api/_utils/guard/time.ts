@@ -2,14 +2,19 @@ import type { GuardKind } from "./gates.js";
 
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 
-/** Malaysia wall-clock written as if it were UTC (now + 8 h), ISO with Z. */
+/** ISO with Z and whole seconds, the precision Dataverse keeps. */
+function wholeSecondsIso(d: Date): string {
+  return d.toISOString().replace(/\.\d+Z$/, "Z");
+}
+
+/** Malaysia wall-clock written as if it were UTC (now + 8 h), ISO with Z, whole seconds. */
 export function wallClockAsUtc(now: Date): string {
-  return new Date(now.getTime() + MYT_OFFSET_MS).toISOString();
+  return wholeSecondsIso(new Date(now.getTime() + MYT_OFFSET_MS));
 }
 
 /** Exit value in the same convention as that table's entry time. */
 export function exitValueFor(kind: GuardKind, now: Date): string {
-  return kind === "contractor" ? wallClockAsUtc(now) : now.toISOString();
+  return kind === "contractor" ? wallClockAsUtc(now) : wholeSecondsIso(now);
 }
 
 /** The real instant behind a stored exit value. */

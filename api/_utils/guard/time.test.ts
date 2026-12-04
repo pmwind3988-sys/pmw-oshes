@@ -5,9 +5,15 @@ const now = new Date("2026-12-04T07:50:00Z"); // 15:50 MYT
 
 describe("guard time conventions", () => {
   it("writes exit in each table's own convention", () => {
-    expect(wallClockAsUtc(now)).toBe("2026-12-04T15:50:00.000Z");
-    expect(exitValueFor("contractor", now)).toBe("2026-12-04T15:50:00.000Z");
-    expect(exitValueFor("visitor", now)).toBe("2026-12-04T07:50:00.000Z");
+    expect(wallClockAsUtc(now)).toBe("2026-12-04T15:50:00Z");
+    expect(exitValueFor("contractor", now)).toBe("2026-12-04T15:50:00Z");
+    expect(exitValueFor("visitor", now)).toBe("2026-12-04T07:50:00Z");
+  });
+
+  it("writes whole seconds only, as Dataverse stores them", () => {
+    const withMs = new Date("2026-12-04T07:50:42.789Z");
+    expect(exitValueFor("contractor", withMs)).toBe("2026-12-04T15:50:42Z");
+    expect(exitValueFor("visitor", withMs)).toBe("2026-12-04T07:50:42Z");
   });
 
   it("recovers the real time of a stored exit", () => {

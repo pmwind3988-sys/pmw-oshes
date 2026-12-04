@@ -183,8 +183,9 @@ async function dispatch(
   }
   let undoAt = 0;
   if (action === "undo-exit") {
-    undoAt = typeof body.at === "string" ? new Date(body.at).getTime() : NaN;
-    if (Number.isNaN(undoAt)) return bad();
+    const t = typeof body.at === "string" ? new Date(body.at).getTime() : NaN;
+    if (Number.isNaN(t)) return bad();
+    undoAt = Math.floor(t / 1000); // whole seconds: Dataverse stores no fractions
   }
 
   const found = await deps.store.get(kind, id);
@@ -214,7 +215,7 @@ async function dispatch(
 
   // undo-exit: only the exit this device just made, and only for two minutes.
   const stored = record[exitColumn];
-  if (typeof stored !== "string" || new Date(stored).getTime() !== undoAt) return conflict();
+  if (typeof stored !== "string" || Math.floor(new Date(stored).getTime() / 1000) !== undoAt) return conflict();
   if (now.getTime() - realTimeOfExit(kind, stored).getTime() > UNDO_MS) return conflict();
   await deps.store.patch(kind, id, { [exitColumn]: null }, etag);
   return { status: 200, body: { ok: true } };

@@ -234,11 +234,11 @@ describe("guard handler: exit and undo", () => {
     const { call, store } = setup();
     const res = await call({ action: "exit", body });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ at: "2026-12-04T15:50:00.000Z" });
+    expect(res.body).toEqual({ at: "2026-12-04T15:50:00Z" });
     expect(store.patch).toHaveBeenCalledWith(
       "contractor",
       ID,
-      { cr336_masakeluarkenderaan: "2026-12-04T15:50:00.000Z" },
+      { cr336_masakeluarkenderaan: "2026-12-04T15:50:00Z" },
       ETAG,
     );
   });
@@ -246,8 +246,8 @@ describe("guard handler: exit and undo", () => {
   it("writes a visitor exit as true UTC", async () => {
     const { call, store } = setup(visitor());
     const res = await call({ action: "exit", body: { ...body, kind: "visitor" } });
-    expect(res.body).toEqual({ at: "2026-12-04T07:50:00.000Z" });
-    expect(store.patch).toHaveBeenCalledWith("visitor", ID, { cr336_timeout: "2026-12-04T07:50:00.000Z" }, ETAG);
+    expect(res.body).toEqual({ at: "2026-12-04T07:50:00Z" });
+    expect(store.patch).toHaveBeenCalledWith("visitor", ID, { cr336_timeout: "2026-12-04T07:50:00Z" }, ETAG);
   });
 
   it("refuses a second exit with 409", async () => {
@@ -272,6 +272,22 @@ describe("guard handler: exit and undo", () => {
     const cleared = setup(contractor());
     expect((await cleared.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T15:48:00.000Z" } })).status).toBe(409);
     for (const s of [other, late, cleared]) expect(s.store.patch).not.toHaveBeenCalled();
+  });
+
+  it("exit then undo round-trips through a store that keeps whole seconds", async () => {
+    const at = new Date("2026-12-04T07:50:00.789Z");
+    const { call, store } = setup(contractor(), at);
+    const exit = await call({ action: "exit", body });
+    const written = (store.patch.mock.calls[0] as unknown[])[2] as Record<string, string>;
+    // Dataverse drops fractions; the page may send back either form of `at`.
+    const stored = new Date(written.cr336_masakeluarkenderaan).toISOString().replace(/\.\d+Z$/, "Z");
+    const next = setup(contractor({ cr336_masakeluarkenderaan: stored }), new Date(at.getTime() + 30_000));
+    for (const sent of [(exit.body as { at: string }).at, new Date(stored).toISOString()]) {
+      next.store.patch.mockClear();
+      const res = await next.call({ action: "undo-exit", body: { ...body, at: sent } });
+      expect(res.status).toBe(200);
+      expect(next.store.patch).toHaveBeenCalledWith("contractor", ID, { cr336_masakeluarkenderaan: null }, ETAG);
+    }
   });
 
   it("undo needs a valid `at`", async () => {
