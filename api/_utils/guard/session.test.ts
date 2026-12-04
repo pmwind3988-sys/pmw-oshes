@@ -40,7 +40,8 @@ describe("guard session", () => {
   it("rejects a tampered hmac or expiry", () => {
     const v = issueSession(SECRET, PASSWORD, NOW);
     const [exp, mac] = v.split(".");
-    const flipped = mac.slice(0, -1) + (mac.endsWith("A") ? "B" : "A");
+    const mid = Math.floor(mac.length / 2);
+    const flipped = mac.slice(0, mid) + (mac[mid] === "A" ? "B" : "A") + mac.slice(mid + 1);
     expect(readSession(header(`${exp}.${flipped}`), SECRET, PASSWORD, NOW)).toBe(false);
     expect(readSession(header(`${Number(exp) + 1}.${mac}`), SECRET, PASSWORD, NOW)).toBe(false);
   });
@@ -72,6 +73,16 @@ describe("login brake", () => {
     expect(b.blocked("1.1.1.1", 1000 + 299_999)).toBe(true);
     expect(b.blocked("1.1.1.1", 1000 + 300_000)).toBe(false);
     expect(b.blocked("2.2.2.2", 1000)).toBe(false);
+  });
+
+  it("locks out for the full window after the 5th failure, however spread out", () => {
+    const b = createLoginBrake();
+    for (const at of [0, 1, 2, 3]) b.fail("ip", at);
+    b.fail("ip", 299_000);
+    expect(b.blocked("ip", 299_000)).toBe(true);
+    expect(b.blocked("ip", 300_000)).toBe(true);
+    expect(b.blocked("ip", 299_000 + 299_999)).toBe(true);
+    expect(b.blocked("ip", 299_000 + 300_000)).toBe(false);
   });
 
   it("succeed resets the count", () => {

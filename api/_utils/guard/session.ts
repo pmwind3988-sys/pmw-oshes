@@ -62,8 +62,8 @@ export function clearedCookie(): string {
 }
 
 /**
- * Per-address failure counter, kept in memory. Once `max` failures land inside
- * `windowMs`, that address is blocked until the window has passed.
+ * Per-address failure counter, kept in memory. The `max`th failure inside
+ * `windowMs` blocks that address for `windowMs`, counted from that failure.
  */
 export function createLoginBrake(opts: { max?: number; windowMs?: number } = {}): {
   blocked(ip: string, now: number): boolean;
@@ -73,21 +73,29 @@ export function createLoginBrake(opts: { max?: number; windowMs?: number } = {})
   const max = opts.max ?? 5;
   const windowMs = opts.windowMs ?? 300_000;
   const failures = new Map<string, number[]>();
-
-  function recent(ip: string, now: number): number[] {
-    const kept = (failures.get(ip) ?? []).filter((at) => now - at < windowMs);
-    if (kept.length) failures.set(ip, kept);
-    else failures.delete(ip);
-    return kept;
-  }
+  const blockedUntil = new Map<string, number>();
 
   return {
-    blocked: (ip, now) => recent(ip, now).length >= max,
+    blocked(ip, now) {
+      const until = blockedUntil.get(ip);
+      if (until === undefined) return false;
+      if (now < until) return true;
+      blockedUntil.delete(ip);
+      return false;
+    },
     fail(ip, now) {
-      failures.set(ip, [...recent(ip, now), now]);
+      const recent = (failures.get(ip) ?? []).filter((at) => now - at < windowMs);
+      recent.push(now);
+      if (recent.length >= max) {
+        blockedUntil.set(ip, now + windowMs);
+        failures.delete(ip);
+      } else {
+        failures.set(ip, recent);
+      }
     },
     succeed(ip) {
       failures.delete(ip);
+      blockedUntil.delete(ip);
     },
   };
 }
