@@ -364,6 +364,9 @@ are created automatically on first use.
 5. **Microsoft sign-in:** Uses the existing app registration from section B. Nothing
    to add — it only accepts PMW accounts.
 
+The guardhouse page (`/guard`) and its Dataverse setup are covered in
+[docs/guardhouse-setup.md](docs/guardhouse-setup.md).
+
 ---
 
 ## G. Expected gaps on a fresh site
