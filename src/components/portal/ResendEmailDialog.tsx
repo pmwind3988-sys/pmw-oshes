@@ -152,7 +152,7 @@ export default function ResendEmailDialog({ record, onClose }: { record: PortalR
                 <Box sx={{ pt: 0.75 }}>
                   <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Requester only (resend CC copy)</Typography>
                   <Typography sx={{ fontSize: 12, color: editorial.muted, wordBreak: "break-word" }}>
-                    {requester} · the copy they should have been CC'd on. It has no review link, and the reviewer is not emailed again.
+                    {requester} · the copy they should have been CC'd on, with the same link. The reviewer is not emailed again.
                   </Typography>
                 </Box>
               }

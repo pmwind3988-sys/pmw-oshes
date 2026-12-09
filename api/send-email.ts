@@ -54,7 +54,7 @@ interface LayerEmailFacts {
   referenceNo?: string;
   /** Marks the email as an automated resend correcting an earlier one. */
   resend?: boolean;
-  /** The submitter's own copy of the notice (no link), sent to the submitter only. */
+  /** The requester's resent CC copy (same link as the original), sent to the stored submitter only. */
   submitterCopy?: boolean;
 }
 
