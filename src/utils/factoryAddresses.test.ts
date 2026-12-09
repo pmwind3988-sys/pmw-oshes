@@ -161,7 +161,7 @@ describe("applyFactoryAddress", () => {
 });
 
 describe("restrictFactoryAddressList", () => {
-  async function run(unique: boolean, groups: Record<string, number | undefined>) {
+  async function run(unique: boolean, groups: Record<string, number | undefined>, refuse?: string) {
     vi.resetModules();
     const posts: string[] = [];
     vi.doMock("./formBuilderSP", () => ({
@@ -171,7 +171,11 @@ describe("restrictFactoryAddressList", () => {
         if (!key || groups[key] === undefined) throw new Error("404");
         return { Id: groups[key] };
       },
-      spPost: async (_token: string, url: string) => { posts.push(url); return {}; },
+      spPost: async (_token: string, url: string) => {
+        posts.push(url);
+        if (refuse && url.includes(refuse)) throw new Error("403 Access denied");
+        return {};
+      },
     }));
     const { restrictFactoryAddressList } = await import("./factoryAddresses");
     try {
@@ -202,6 +206,20 @@ describe("restrictFactoryAddressList", () => {
     const { posts, error } = await run(true, {});
     expect(error).toBeNull();
     expect(posts).toEqual([]);
+  });
+
+  it("puts the site's permissions back when a grant is refused halfway", async () => {
+    const groups = { "getbyname": 10, associatedownergroup: 3, associatedmembergroup: 5, associatedvisitorgroup: 4 };
+    const { posts, error } = await run(false, groups, "principalid=5");
+    expect(error?.message).toMatch(/403/);
+    expect(posts.at(-1)).toContain("resetroleinheritance");
+  });
+
+  it("reports SharePoint refusing the permission change without changing anything", async () => {
+    const groups = { "getbyname": 10, associatedownergroup: 3 };
+    const { posts, error } = await run(false, groups, "breakroleinheritance");
+    expect(error?.message).toMatch(/403/);
+    expect(posts).toEqual([expect.stringContaining("breakroleinheritance")]);
   });
 
   it("refuses, changing nothing, when the admin group cannot be found", async () => {
