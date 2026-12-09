@@ -121,6 +121,7 @@ table.kv{border-collapse:collapse;width:100%}
 .menu{position:absolute;left:0;bottom:calc(100% + 4px);background:#FFFFFF;border:1px solid #A7ADB6;box-shadow:0 2px 8px rgba(0,0,0,.2);min-width:100%;z-index:10;padding:3px 0}
 .menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 12px;white-space:nowrap;cursor:pointer}
 .menu button:hover,.menu button:focus{background:#EEF2F8}
+.exitrow{border:1px solid #C9DAF8;background:#F6FAFD;padding:8px 10px}
 .loading{color:#586174;padding:10px 0}
 
 @media (min-width:900px){
@@ -296,12 +297,22 @@ table.kv{border-collapse:collapse;width:100%}
               </div>
             </div>
             <p id="g-err" class="note err" role="alert" hidden><span></span><button type="button" class="lnk" id="g-retry">Cuba lagi</button></p>
-            <div class="actions">
+            <div class="frow exitrow" id="g-exitrow" hidden>
+              <label for="g-exitat">Masa keluar</label>
+              <input class="inp" id="g-exitat" type="datetime-local" step="60">
+              <p class="hint" id="g-exit-hint"></p>
+              <div class="actions">
+                <button type="button" class="btn go" id="g-go-chosen">Hantar &amp; rekod keluar</button>
+                <button type="button" class="btn" id="g-exit-cancel">Batal</button>
+              </div>
+            </div>
+            <div class="actions" id="g-actions">
               <span class="split">
                 <button type="submit" class="btn go" id="g-go">Hantar</button>
                 <button type="button" class="btn go more" id="g-more" aria-haspopup="true" aria-expanded="false" aria-controls="g-menu" aria-label="Lagi pilihan hantar" title="Lagi pilihan">…</button>
                 <span class="menu" id="g-menu" role="menu" hidden>
                   <button type="button" role="menuitem" id="g-go-exit">Hantar &amp; rekod masa keluar</button>
+                  <button type="button" role="menuitem" id="g-pick-exit">Hantar &amp; pilih masa keluar…</button>
                 </span>
               </span>
             </div>
@@ -1096,6 +1107,7 @@ table.kv{border-collapse:collapse;width:100%}
     var rec = data.record, status = data.status, editable = data.editable !== false;
     var c = kind === "contractor";
     state.detail.status = status;
+    state.detail.created = new Date(rec.createdon).getTime();
     var exitAt = c ? rec.cr336_masakeluarkenderaan : rec.cr336_timeout;
     var rows = c ? [
       ["Nama", rec.cr336_fullname52ed],
@@ -1173,6 +1185,7 @@ table.kv{border-collapse:collapse;width:100%}
     busy($("g-go"), false);
     $("g-more").disabled = false;
     closeMenu();
+    hideExitRow();
     clearPad();
   }
 
@@ -1182,15 +1195,23 @@ table.kv{border-collapse:collapse;width:100%}
     $("g-err").hidden = false;
   }
 
-  var lastExitNow = false;
-  function submitGuard(exitNow) {
-    var d = state.detail, btn = $("g-go");
+  // mode: "" plain Hantar, "now" with the exit time now, "chosen" with the time picked.
+  var lastMode = "";
+  function submitGuard(mode) {
+    var d = state.detail, btn = mode === "chosen" ? $("g-go-chosen") : $("g-go");
     if (!d || btn.disabled) return;
     closeMenu();
-    lastExitNow = !!exitNow;
+    lastMode = mode || "";
     var c = d.kind === "contractor";
     var body = { kind: d.kind, id: d.id, gate: state.gate, pass: str($("g-pass").value) };
-    if (exitNow) body.exitNow = true;
+    if (mode === "now") body.exitNow = true;
+    if (mode === "chosen") {
+      var v = $("g-exitat").value;
+      if (!v) return guardError("Pilih masa keluar.", false);
+      if (v < $("g-exitat").min) return guardError("Masa keluar sebelum masa masuk.", false);
+      if (v > localMyt(Date.now())) return guardError("Masa keluar belum berlaku.", false);
+      body.exitAt = v;
+    }
     if (c) {
       body.guardName = str($("g-name").value);
       if (!body.guardName) return guardError("Nama pengawal diperlukan.", false);
@@ -1206,15 +1227,19 @@ table.kv{border-collapse:collapse;width:100%}
     }
     $("g-err").hidden = true;
     busy(btn, true);
-    $("g-more").disabled = true;
+    $("g-go").disabled = $("g-more").disabled = $("g-go-chosen").disabled = true;
     call("guard", "POST", body).then(function (r) {
       busy(btn, false);
-      $("g-more").disabled = false;
+      $("g-go").disabled = $("g-more").disabled = $("g-go-chosen").disabled = false;
       if (r.handled || state.detail !== d || state.view !== "detail") return;
       if (r.ok) {
         state.listSeq++;
         backHome("", true);
-        if (exitNow && typeof r.data.at === "string") {
+        if (mode === "chosen" && typeof r.data.at === "string") {
+          // A chosen time is checked on purpose; no Batal bar (that is for a just-made exit).
+          return toast((d.title || "Rekod") + " disimpan, keluar " + fmtMyt(r.data.at, false) + ".");
+        }
+        if (mode === "now" && typeof r.data.at === "string") {
           toast((d.title || "Rekod") + " disimpan.");
           return startUndo(d.kind, d, r.data.at);
         }
@@ -1224,9 +1249,33 @@ table.kv{border-collapse:collapse;width:100%}
       guardError(r.error, true);
     });
   }
-  $("f-guard").addEventListener("submit", function (e) { e.preventDefault(); submitGuard(false); });
-  $("g-retry").addEventListener("click", function () { submitGuard(lastExitNow); });
-  $("g-go-exit").addEventListener("click", function () { submitGuard(true); });
+  $("f-guard").addEventListener("submit", function (e) { e.preventDefault(); submitGuard($("g-exitrow").hidden ? "" : "chosen"); });
+  $("g-retry").addEventListener("click", function () { submitGuard(lastMode); });
+  $("g-go-exit").addEventListener("click", function () { submitGuard("now"); });
+  $("g-go-chosen").addEventListener("click", function () { submitGuard("chosen"); });
+
+  /* ---------- a chosen exit time ---------- */
+  // "YYYY-MM-DDTHH:mm" in Malaysia time, as a datetime-local input takes it.
+  function localMyt(ms) { return new Date(ms + MYT).toISOString().slice(0, 16); }
+  function showExitRow() {
+    var d = state.detail, now = Date.now();
+    var created = d && !isNaN(d.created) ? Math.floor(d.created / 60000) * 60000 : now;
+    var inp = $("g-exitat");
+    inp.min = localMyt(created);
+    inp.max = localMyt(now);
+    inp.value = localMyt(now);
+    $("g-exit-hint").textContent = "Antara " + fmtMyt(new Date(created).toISOString(), false) + " dan sekarang.";
+    $("g-actions").hidden = true;
+    $("g-exitrow").hidden = false;
+    $("g-err").hidden = true;
+    inp.focus();
+  }
+  function hideExitRow() {
+    $("g-exitrow").hidden = true;
+    $("g-actions").hidden = false;
+  }
+  $("g-pick-exit").addEventListener("click", function () { closeMenu(); showExitRow(); });
+  $("g-exit-cancel").addEventListener("click", function () { hideExitRow(); $("g-more").focus(); });
 
   /* ---------- the … menu beside Hantar ---------- */
   function openMenu() {

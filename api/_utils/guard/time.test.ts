@@ -48,3 +48,15 @@ describe("guard look-back window", () => {
     expect(guardWindowStart(new Date("2026-12-04T07:50:00Z")).toISOString()).toBe("2026-11-27T16:00:00.000Z");
   });
 });
+
+describe("displayMyt12", () => {
+  it("shows Malaysia time on a 12-hour clock", async () => {
+    const { displayMyt12 } = await import("./time.js");
+    // Contractor entry is stored as wall clock; exits are true UTC (+8 h).
+    expect(displayMyt12("contractor", "entry", "2026-12-04T00:05:00Z")).toBe("04/12/2026 12:05 AM");
+    expect(displayMyt12("contractor", "entry", "2026-12-04T12:30:00Z")).toBe("04/12/2026 12:30 PM");
+    expect(displayMyt12("contractor", "exit", "2026-12-04T13:16:00Z")).toBe("04/12/2026 9:16 PM");
+    expect(displayMyt12("visitor", "exit", null)).toBe("");
+    expect(displayMyt12("visitor", "exit", "nonsense")).toBe("");
+  });
+});

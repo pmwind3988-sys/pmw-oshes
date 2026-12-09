@@ -71,7 +71,7 @@ describe("mapRecord", () => {
     expect(row["Helmet"]).toBe("Ya");
     expect(row["Shoe"]).toBe("Tidak");
     expect(row["Long Pants"]).toBe("Tidak");
-    expect(row["Masuk"]).toBe("04/12/2026 09:05");
+    expect(row["Masuk"]).toBe("04/12/2026 9:05 AM");
     expect(row["Keluar"]).toBe("");
     expect(row["Jumlah Pekerja"]).toBe("3");
   });
@@ -95,7 +95,7 @@ describe("mapRecord", () => {
     });
     expect(Object.keys(row)).toEqual(RECORD_COLUMNS.visitor);
     expect(row["Tarikh"]).toBe("04/12/2026");
-    expect(row["Masuk"]).toBe("04/12/2026 09:15");
+    expect(row["Masuk"]).toBe("04/12/2026 9:15 AM");
     expect(row["Lokasi"]).toBe("PMW Corporate");
     expect(row["Tujuan"]).toBe("TNB FAT");
     expect(row["Tandatangan"]).toBe("Ada");
