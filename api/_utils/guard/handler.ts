@@ -1,5 +1,5 @@
 import { logError } from "../logger.js";
-import { DataverseConflict, type DataverseClient } from "./dataverse.js";
+import { DataverseConflict, failureInfo, type DataverseClient } from "./dataverse.js";
 import { gateChoices, isGateKey, purposeLabel, TABLES, type GateKey, type GuardKind } from "./gates.js";
 import {
   checkPassword,
@@ -114,7 +114,7 @@ export async function handleGuard(req: GuardRequest, deps: GuardDeps): Promise<G
   } catch (err) {
     // Never log or return err.message: Dataverse errors can echo personal data.
     if (err instanceof DataverseConflict) return conflict();
-    logError("guard", "guard request failed", undefined, { action, status: 500 });
+    logError("guard", "guard request failed", undefined, { action, status: 500, ...failureInfo(err) });
     return fail(500, "Ralat pelayan.");
   }
 }

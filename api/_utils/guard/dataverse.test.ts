@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createDataverseClient, DataverseConflict } from "./dataverse.js";
+import { createDataverseClient, DataverseConflict, failureInfo } from "./dataverse.js";
 
 function client(res: Response) {
   const fetchImpl = vi.fn(async () => res);
@@ -77,5 +77,31 @@ describe("dataverse client", () => {
   it("fetchXml defaults total and moreRecords when annotations are absent", async () => {
     const { c } = client(json({ value: [{}, {}] }));
     expect(await c.fetchXml("s", "<fetch/>")).toEqual({ value: [{}, {}], total: 2, moreRecords: false });
+  });
+});
+
+describe("failureInfo (safe to log: no record data)", () => {
+  it("reads the step, status and AAD code from a token failure", () => {
+    const err = new Error(
+      'Dataverse token acquisition failed: 401 {"error":"invalid_client","error_description":"AADSTS7000222: The provided client secret keys for app are expired."}',
+    );
+    expect(failureInfo(err)).toEqual({ step: "token", upstream: 401, code: "AADSTS7000222" });
+  });
+
+  it("reads the step, status and Dataverse code from a request failure", () => {
+    const err = new Error(
+      'Dataverse FetchXML 403: {"error":{"code":"0x80072560","message":"The user is not a member of the organization. Ali bin Abu"}}',
+    );
+    expect(failureInfo(err)).toEqual({ step: "FetchXML", upstream: 403, code: "0x80072560" });
+  });
+
+  it("never returns free text from the body", () => {
+    const err = new Error('Dataverse GET 400: {"error":{"code":"Ali bin Abu 012-3456789","message":"x"}}');
+    expect(failureInfo(err)).toEqual({ step: "GET", upstream: 400 });
+  });
+
+  it("names other errors by type only", () => {
+    expect(failureInfo(new TypeError("fetch failed: secret stuff"))).toEqual({ step: "TypeError" });
+    expect(failureInfo("weird")).toEqual({ step: "unknown" });
   });
 });
