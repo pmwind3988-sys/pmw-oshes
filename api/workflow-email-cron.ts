@@ -117,7 +117,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 formTitle,
                 layer: entry.layer,
                 submittedBy: item.fields.SubmittedBy,
-                recipients: scheduledRecipients(entry.recipient),
+                recipients: ([] as string[]).concat(scheduledRecipients(entry.recipient)),
               });
             await deliverWorkflowEmail(
               token,
