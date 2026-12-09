@@ -21,8 +21,6 @@ import {
   Check as CheckIcon,
   ChevronDown,
   ExternalLink,
-  FileText,
-  ImageIcon,
   Mail,
   Trash2 as DeleteForeverIcon,
   UserCog,
@@ -38,7 +36,9 @@ import {
   downloadRecordPdfWithAttachments,
   recordAttachments,
 } from "../../utils/portalPdf";
-import { absoluteAttachmentUrl } from "../../utils/fileAttachments";
+import { absoluteAttachmentUrl, isFileQuestionType } from "../../utils/fileAttachments";
+import { collectImageSources, isSignatureField } from "../../utils/pdfImageSources";
+import { FileAnswer, FileThumb, SignatureAnswer } from "./RecordMedia";
 import {
   displayLabel,
   formDisplayName,
@@ -52,7 +52,7 @@ import { recordKey } from "../../utils/portalRecords";
 import { formatDisplayDayMonthTime } from "../../utils/displayDateTime";
 import { explainStaleChunk, warmPdfModules } from "../../utils/staleChunk";
 import { radius } from "../../theme/surfaces";
-import { SUN, TINTS } from "../../theme/simple";
+import { SUN } from "../../theme/simple";
 import { MessageCard } from "../simple/MessageCard";
 import { StatusPill } from "./PortalPills";
 import WithdrawDialog from "./WithdrawDialog";
@@ -66,9 +66,6 @@ import type { PortalRecord } from "../../types";
 import { formatExpiry } from "../../../api/_utils/permitValidity";
 import { buildLayerReviewLink } from "../../utils/layerReviewLink";
 import { linkTokenField } from "../../utils/linkToken";
-
-/** Pictures get a picture icon in the files list; anything else gets the file icon. */
-const PICTURE_FILE = /\.(png|jpe?g|gif|webp|heic|bmp)$/i;
 
 /** An answer longer than this, or with a line break in it, takes the whole row of its card. */
 const WIDE_ANSWER_CHARS = 80;
@@ -570,7 +567,32 @@ function RecordView({ record }: { record: PortalRecord }) {
                           </Box>
                         );
                       }
-                      const value = answerValueText(field);
+                      const text = answerValueText(field).trim();
+                      // A signature or a file answer is shown as the picture itself, not its stored
+                      // caption ("Signature") or its address. Older forms do not always mark the
+                      // question type, so a lone picture address counts too.
+                      const signature =
+                        isSignatureField(field) ||
+                        (/signature/i.test(`${field.type} ${field.label}`) && collectImageSources(field.value).length > 0);
+                      const fileAnswer = isFileQuestionType(field.type) || /^https?:\/\/\S+\.(png|jpe?g|gif|webp|heic|bmp|pdf)$/i.test(text.replace(/ /g, "%20"));
+                      const media = signature ? (
+                        <SignatureAnswer value={field.value} />
+                      ) : fileAnswer ? (
+                        <FileAnswer value={field.value} />
+                      ) : null;
+                      if (media) {
+                        return (
+                          <Box key={field.key} sx={{ minWidth: 0, gridColumn: signature ? undefined : "1 / -1" }}>
+                            <Typography component="dt" sx={{ fontSize: 12.5, fontWeight: 600, color: "text.secondary" }}>
+                              {field.label}
+                            </Typography>
+                            <Box component="dd" sx={{ m: "2px 0 0" }}>
+                              {media}
+                            </Box>
+                          </Box>
+                        );
+                      }
+                      const value = text;
                       const wide = value.length > WIDE_ANSWER_CHARS || value.includes("\n");
                       return (
                         <Box key={field.key} sx={{ minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
@@ -599,7 +621,6 @@ function RecordView({ record }: { record: PortalRecord }) {
               </Typography>
               <Stack component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
                 {attachments.map((file, index) => {
-                  const picture = PICTURE_FILE.test(file.name);
                   return (
                     <Box
                       component="li"
@@ -614,22 +635,7 @@ function RecordView({ record }: { record: PortalRecord }) {
                         borderColor: "divider",
                       }}
                     >
-                      <Box
-                        aria-hidden="true"
-                        sx={{
-                          flex: "none",
-                          width: 32,
-                          height: 32,
-                          borderRadius: radius.xs,
-                          bgcolor: picture ? TINTS.blue : TINTS.grey,
-                          color: "text.primary",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        {picture ? <ImageIcon size={16} /> : <FileText size={16} />}
-                      </Box>
+                      <FileThumb url={file.url} name={file.name} />
                       <Typography
                         title={file.name}
                         sx={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
