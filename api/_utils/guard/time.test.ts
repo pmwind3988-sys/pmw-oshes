@@ -38,3 +38,13 @@ describe("guard time conventions", () => {
     expect(displayMyt("visitor", "exit", "nonsense")).toBe("");
   });
 });
+
+describe("guard look-back window", () => {
+  it("starts at Malaysia midnight six days before today", async () => {
+    const { guardWindowStart, mytToday } = await import("./time.js");
+    // 23:30 MYT on 4 Dec is still 4 Dec; 00:30 MYT on 5 Dec is the next day.
+    expect(mytToday(new Date("2026-12-04T15:30:00Z"))).toBe("2026-12-04");
+    expect(mytToday(new Date("2026-12-04T16:30:00Z"))).toBe("2026-12-05");
+    expect(guardWindowStart(new Date("2026-12-04T07:50:00Z")).toISOString()).toBe("2026-11-27T16:00:00.000Z");
+  });
+});

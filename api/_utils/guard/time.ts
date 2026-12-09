@@ -27,6 +27,25 @@ export function realTimeOfExit(_kind: GuardKind, stored: string): Date {
   return new Date(new Date(stored).getTime());
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** How many Malaysia days (today included) the guard page can look back. */
+export const GUARD_LOOKBACK_DAYS = 7;
+
+/** Today's Malaysia date as YYYY-MM-DD. */
+export function mytToday(now: Date): string {
+  return new Date(now.getTime() + MYT_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The oldest instant the guard page may see: Malaysia midnight at the start of
+ * the earliest look-back day (6 days before today).
+ */
+export function guardWindowStart(now: Date): Date {
+  const todayMidnightMyt = Date.parse(`${mytToday(now)}T00:00:00Z`) - MYT_OFFSET_MS;
+  return new Date(todayMidnightMyt - (GUARD_LOOKBACK_DAYS - 1) * DAY_MS);
+}
+
 function pad(n: number): string {
   return String(n).padStart(2, "0");
 }

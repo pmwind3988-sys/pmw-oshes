@@ -1,4 +1,5 @@
 import { logError } from "../logger.js";
+import { ALL_PAGE_SIZES, buildAllRecordsFetchXml, mapAllRow, MAX_SEARCH, statusOf, type GuardStatus } from "./all.js";
 import { DataverseConflict, failureInfo, type DataverseClient } from "./dataverse.js";
 import { gateChoices, isGateKey, purposeLabel, TABLES, type GateKey, type GuardKind } from "./gates.js";
 import {
@@ -19,7 +20,7 @@ import {
   signatureAttributes,
 } from "./records.js";
 import { GUARD_FILLED_COLUMN, type Detail, type GuardStore } from "./store.js";
-import { exitValueFor, realTimeOfExit } from "./time.js";
+import { exitValueFor, GUARD_LOOKBACK_DAYS, guardWindowStart, mytToday, realTimeOfExit } from "./time.js";
 
 export interface GuardRequest {
   method: string;
@@ -106,12 +107,33 @@ function guardFields(kind: GuardKind, body: Record<string, unknown>): Record<str
   return fields;
 }
 
+function inGate(kind: GuardKind, gate: GateKey, record: Detail): boolean {
+  const loc = record[TABLES[kind].location];
+  return typeof loc === "number" && gateChoices(kind, gate).includes(loc);
+}
+
+/** Records the guard page can change: in the gate and inside the look-back window. */
 function inGateAndWindow(kind: GuardKind, gate: GateKey, record: Detail, now: Date): boolean {
   const t = TABLES[kind];
-  const loc = record[t.location];
-  if (typeof loc !== "number" || !gateChoices(kind, gate).includes(loc)) return false;
+  if (!inGate(kind, gate, record)) return false;
   const created = typeof record[t.created] === "string" ? new Date(record[t.created] as string).getTime() : NaN;
-  return !Number.isNaN(created) && created >= now.getTime() - WINDOW_MS;
+  return !Number.isNaN(created) && created >= guardWindowStart(now).getTime();
+}
+
+/**
+ * The list's created-time bounds. No dates: the last 24 hours. With `from`/`to`
+ * (Malaysia YYYY-MM-DD, both or neither): those whole days, which must fall in
+ * the look-back window and not after today. Null when refused.
+ */
+function listRange(from: unknown, to: unknown, now: Date): { sinceIso: string; untilIso?: string } | null {
+  const noFrom = from === undefined || from === "";
+  const noTo = to === undefined || to === "";
+  if (noFrom && noTo) return { sinceIso: new Date(now.getTime() - WINDOW_MS).toISOString() };
+  if (noFrom || noTo) return null;
+  if (typeof to !== "string" || to > mytToday(now)) return null;
+  const range = mytRange(from, to);
+  if (!range || new Date(range.fromIso).getTime() < guardWindowStart(now).getTime()) return null;
+  return { sinceIso: range.fromIso, untilIso: range.toIso };
 }
 
 export async function handleGuard(req: GuardRequest, deps: GuardDeps): Promise<GuardResponse> {
@@ -163,7 +185,7 @@ async function dispatch(
     return { status: 200, body: { ok: true }, setCookie: clearedCookie() };
   }
 
-  const isRead = action === "list" || action === "get";
+  const isRead = action === "list" || action === "get" || action === "all";
   const isWrite = action === "guard" || action === "exit" || action === "undo-exit";
   if (!isRead && !isWrite) return bad();
   if (req.method !== (isRead ? "GET" : "POST")) return fail(405, "Kaedah tidak dibenarkan.");
@@ -175,9 +197,16 @@ async function dispatch(
   if (!isGateKey(gate)) return bad();
 
   if (action === "list") {
-    const since = new Date(now.getTime() - WINDOW_MS).toISOString();
-    return { status: 200, body: await deps.store.list(kind, gate, since) };
+    const range = listRange(src.from, src.to, now);
+    if (!range) return fail(400, `Julat tarikh tidak sah (hanya ${GUARD_LOOKBACK_DAYS} hari terakhir).`);
+    const lists = await deps.store.list(kind, gate, range.sinceIso, range.untilIso);
+    return {
+      status: 200,
+      body: { ...lists, today: mytToday(now), earliest: mytToday(guardWindowStart(now)) },
+    };
   }
+
+  if (action === "all") return allRecords(kind, gate, req.query, deps);
 
   const id = src.id;
   if (typeof id !== "string" || !GUID.test(id)) return bad();
@@ -197,19 +226,31 @@ async function dispatch(
   }
 
   const found = await deps.store.get(kind, id);
-  if (!found || !inGateAndWindow(kind, gate, found.record, now)) return fail(404, "Rekod tidak dijumpai.");
+  // Any record of the gate can be read (the all-records list opens old ones);
+  // only those inside the look-back window can be changed.
+  if (!found || !inGate(kind, gate, found.record)) return fail(404, "Rekod tidak dijumpai.");
   const { record, etag } = found;
   const exitColumn = TABLES[kind].exit;
+  const editable = inGateAndWindow(kind, gate, record, now);
 
   if (action === "get") {
     const clean: Detail = {};
     for (const [k, v] of Object.entries(record)) if (!k.startsWith("@")) clean[k] = v;
     clean.purposeLabel = purposeLabel(kind, record[purposeColumn(kind)]);
-    return { status: 200, body: { record: clean } };
+    return { status: 200, body: { record: clean, status: statusOf(kind, record), editable } };
   }
+
+  if (!editable) return fail(404, "Rekod tidak dijumpai.");
 
   if (action === "guard") {
     if (isFilled(record[GUARD_FILLED_COLUMN[kind]])) return conflict();
+    // "Hantar & rekod masa keluar": the guard section and the exit time in one write.
+    if (body.exitNow === true) {
+      if (isFilled(record[exitColumn])) return conflict();
+      const at = exitValueFor(kind, now);
+      await deps.store.patch(kind, id, { ...fields, [exitColumn]: at }, etag);
+      return { status: 200, body: { ok: true, at } };
+    }
     await deps.store.patch(kind, id, fields, etag);
     return { status: 200, body: { ok: true } };
   }
@@ -227,6 +268,42 @@ async function dispatch(
   if (now.getTime() - realTimeOfExit(kind, stored).getTime() > UNDO_MS) return conflict();
   await deps.store.patch(kind, id, { [exitColumn]: null }, etag);
   return { status: 200, body: { ok: true } };
+}
+
+const STATUSES: (GuardStatus | "")[] = ["", "waiting", "inside", "out"];
+
+/** Every record of the gate, newest first, one page at a time (read-only). */
+async function allRecords(
+  kind: GuardKind,
+  gate: GateKey,
+  q: Record<string, string>,
+  deps: GuardDeps,
+): Promise<GuardResponse> {
+  const page = Number(q.page ?? 1);
+  const pageSize = Number(q.pageSize ?? 25);
+  if (!Number.isInteger(page) || page < 1 || page > 5000 || !ALL_PAGE_SIZES.includes(pageSize)) return bad();
+  const search = typeof q.q === "string" ? q.q.trim() : "";
+  if (search.length > MAX_SEARCH) return bad();
+  const status = (q.status ?? "") as GuardStatus | "";
+  if (!STATUSES.includes(status)) return bad();
+  let range: { fromIso?: string; toIso?: string } = {};
+  if (q.from || q.to) {
+    const r = mytRange(q.from, q.to, 366 * 50);
+    if (!r) return fail(400, "Julat tarikh tidak sah.");
+    range = r;
+  }
+  const xml = buildAllRecordsFetchXml(kind, { gates: gateChoices(kind, gate), page, pageSize, search, status, ...range });
+  const result = await deps.dataverse.fetchXml<Record<string, unknown>>(TABLES[kind].set, xml);
+  return {
+    status: 200,
+    body: {
+      rows: result.value.map((r) => mapAllRow(kind, r)),
+      total: result.total,
+      more: result.moreRecords,
+      page,
+      pageSize,
+    },
+  };
 }
 
 /** Group titles allowed to read the records: OSHES admins and auditors. */

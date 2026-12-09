@@ -5,6 +5,8 @@ import { gateChoices, purposeLabel, TABLES, type GateKey, type GuardKind } from 
 export interface ListRow {
   id: string;
   title: string;
+  /** Driver (contractor) or visitor name, for the page's search. */
+  name: string;
   subtitle: string;
   time: string;
 }
@@ -13,7 +15,7 @@ export interface ListRow {
 export type Detail = Record<string, unknown>;
 
 export interface GuardStore {
-  list(kind: GuardKind, gate: GateKey, sinceIso: string): Promise<{ waiting: ListRow[]; inside: ListRow[] }>;
+  list(kind: GuardKind, gate: GateKey, sinceIso: string, untilIso?: string): Promise<{ waiting: ListRow[]; inside: ListRow[] }>;
   get(kind: GuardKind, id: string): Promise<{ record: Detail; etag: string } | null>;
   patch(kind: GuardKind, id: string, fields: Record<string, unknown>, etag: string): Promise<void>;
 }
@@ -28,6 +30,7 @@ export const GUARD_FILLED_COLUMN: Record<GuardKind, string> = {
 const LIST_SELECT: Record<GuardKind, string[]> = {
   contractor: [
     "cr336_vehiclenumber52ed",
+    "cr336_fullname52ed",
     "cr336_companyname52ed",
     "cr336_purposeofvisit",
     "cr336_masakemasukankenderaan",
@@ -80,6 +83,9 @@ const DETAIL_SELECT: Record<GuardKind, string[]> = {
   ],
 };
 
+/** Most open rows one list request returns. */
+export const LIST_LIMIT = 500;
+
 const filled = (v: unknown) => typeof v === "string" ? v.trim() !== "" : v != null;
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -91,6 +97,7 @@ function toRow(kind: GuardKind, r: Record<string, unknown>): ListRow {
   return {
     id: text(r[t.id]),
     title: text(r[kind === "contractor" ? "cr336_vehiclenumber52ed" : "cr336_name"]),
+    name: text(r[kind === "contractor" ? "cr336_fullname52ed" : "cr336_name"]),
     subtitle: [company, purpose].filter(Boolean).join(" · "),
     time: entry
       ? displayMyt(kind, "entry", entry)
@@ -100,15 +107,21 @@ function toRow(kind: GuardKind, r: Record<string, unknown>): ListRow {
 
 export function createDataverseGuardStore(client: DataverseClient): GuardStore {
   return {
-    async list(kind, gate, sinceIso) {
+    async list(kind, gate, sinceIso, untilIso) {
       const t = TABLES[kind];
+      const guardCol = GUARD_FILLED_COLUMN[kind];
       const place = gateChoices(kind, gate).map((v) => `${t.location} eq ${v}`).join(" or ");
+      // Only open records (guard section empty, or no exit yet), so a week of
+      // finished visits cannot use up the row limit.
+      const filter =
+        `(${place}) and ${t.created} ge ${sinceIso}` +
+        (untilIso ? ` and ${t.created} lt ${untilIso}` : "") +
+        ` and (${guardCol} eq null or ${t.exit} eq null)`;
       const query =
         `$select=${[t.id, ...LIST_SELECT[kind]].join(",")}` +
-        `&$filter=${encodeURIComponent(`(${place}) and ${t.created} ge ${sinceIso}`)}` +
-        `&$orderby=${t.created} desc&$top=200`;
+        `&$filter=${encodeURIComponent(filter)}` +
+        `&$orderby=${t.created} desc&$top=${LIST_LIMIT}`;
       const { body } = await client.get<{ value: Record<string, unknown>[] }>(`/${t.set}?${query}`);
-      const guardCol = GUARD_FILLED_COLUMN[kind];
       const waiting: ListRow[] = [];
       const inside: ListRow[] = [];
       for (const r of body.value ?? []) {

@@ -366,3 +366,31 @@ be added as an application user.
   `guardGates.ts`).
 - Exact visual styling within the constraints above.
 - Whether the dev server needs a rewrite for `/guard`.
+
+## Basic HTML layout, search and all records (added 2026-12-09)
+
+- **Look:** plain "basic HTML" page — text links, native controls, plain tables,
+  squared corners — in the DESIGN.md colours. Desktop: folder-style links on the
+  left (type: Kenderaan / Kontraktor, Pelawat; list: Menunggu pengawal, Masih di
+  dalam, Semua rekod) and a table; detail page in two columns. Phone (< 720 px):
+  the links wrap on top, each table row becomes a stacked card with its action on
+  the right, 44 px touch targets. Browser/Android back leaves a record for the list.
+- **Menunggu / Masih di dalam:** 10 rows a page; search by vehicle number or
+  driver name (visitor: name), filtered as the guard types, spaces ignored.
+  **Carian lanjut** picks a Malaysia date range shared by both lists, within the
+  **last 7 days** (today and the 6 before); empty = the last 24 hours as before.
+  The list query now asks Dataverse only for open records (guard section empty
+  or no exit), up to 500.
+- **Semua rekod:** every record of the gate for all time, newest first, server
+  pages of 10/25/50 with total count, search (vehicle/driver or visitor name),
+  status filter (Menunggu pengawal / Masih di dalam / Sudah keluar) and an
+  optional date range. Never signatures or phone numbers in the list.
+- **Reading vs changing:** `get` opens any record of the gate (so old ones can be
+  viewed from Semua rekod) and returns `status` and `editable`. Guard section,
+  Keluar and Batal only work on records created in the 7-day window; older ones
+  are read-only on this page.
+- **Hantar & rekod masa keluar:** the **…** button beside Hantar offers it; one
+  write sets the guard section and the exit time (`exitNow: true`), then the
+  usual Batal bar can undo the exit.
+- This widens what the shared guard password can see (all records of a gate,
+  read-only) — decided by the product owner on 2026-12-09.

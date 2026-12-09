@@ -4,208 +4,329 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#161B24">
+<meta name="theme-color" content="#EEF2F8">
 <title>PMW Guardhouse</title>
 <link rel="icon" href="/favicon-32.png">
 <style>
+/* Basic HTML: plain tables, text links, native controls, no frills. */
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:#F5F7FB;color:#161B24;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer;border-radius:0}
-button:disabled{cursor:default;opacity:.65}
-:focus-visible{outline:3px solid #1A5FD0;outline-offset:2px}
+body{background:#FFFFFF;color:#161B24;font:1rem/1.4 Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:1rem}
+a,.lnk{color:#1A5FD0;text-decoration:underline;cursor:pointer}
+.lnk{background:none;border:0;padding:0;font:inherit;text-align:left}
+.lnk:disabled{color:#747B86;text-decoration:none;cursor:default}
+:focus-visible{outline:2px solid #1A5FD0;outline-offset:2px}
 [hidden]{display:none!important}
-.app{max-width:640px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding-bottom:96px}
-.bar{background:#161B24;color:#fff;display:flex;align-items:center;gap:12px}
-.brand{padding:20px}
-.logo{width:36px;height:36px;background:#1A5FD0;display:flex;align-items:center;justify-content:center;flex:none}
-.stack{display:flex;flex-direction:column;min-width:0}
-.t1{font-size:18px;font-weight:700;overflow-wrap:anywhere}
-.t2{font-size:13px;color:#C9DAF8}
-.home-bar{padding:14px 20px;justify-content:space-between}
-.det-bar{padding:10px 12px;gap:8px}
-.ghost{min-height:44px;padding:0 14px;font-size:15px;font-weight:600;background:transparent;color:#fff;border:1px solid #586174}
-.hbtns{display:flex;gap:8px;flex:none}
-.ghost.icon{width:44px;padding:0;display:flex;align-items:center;justify-content:center}
-.ghost.icon[aria-busy="true"] svg{display:none}
-.ghost:disabled{opacity:.7}
-.back{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:#fff;flex:none}
-.card{background:#fff;border:1px solid #E3E8F0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:16px}
-.signin{margin:24px 20px;padding:24px;gap:20px}
-h1{margin:0;font-size:26px;font-weight:700}
-.field{display:flex;flex-direction:column;gap:6px}
-.lbl,legend{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#586174}
-legend{margin-bottom:8px;padding:0}
-fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}
-.inp{height:48px;padding:0 12px;font-size:17px;border:1px solid #A7ADB6;border-radius:8px;background:#fff;width:100%}
-.inp:focus{border-color:#1A5FD0}
-.hint{font-size:13px;color:#586174}
-.gates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.gate{height:52px;font-size:17px;font-weight:600;background:#fff;color:#161B24;border:1px solid #A7ADB6}
-.gate[aria-pressed="true"]{font-weight:700;background:#1A5FD0;color:#fff;border-color:#1A5FD0}
-.primary{min-height:52px;font-size:18px;font-weight:700;background:#1A5FD0;color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 16px}
-.primary.big{min-height:56px}
-.secondary{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:600;background:#fff;color:#161B24;border:1px solid #A7ADB6;padding:0 16px}
-.note{margin:0 20px;font-size:13px;line-height:1.5;color:#586174}
-.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#fff;border-bottom:1px solid #E3E8F0}
-.tab{height:52px;font-size:16px;font-weight:600;color:#586174;background:#fff;border:0;border-bottom:3px solid transparent}
-.tab[aria-selected="true"]{font-weight:700;color:#1A5FD0;border-bottom-color:#1A5FD0}
-.lists{padding:20px;display:flex;flex-direction:column;gap:12px}
-h2.sec{margin:0;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-.wait-h{color:#8A5A12}
-.in-h{color:#1F7A50;margin-top:12px!important}
-.row{width:100%;text-align:left;background:#fff;color:#161B24;border:1px solid #E3E8F0;border-radius:12px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
-.row.in{padding:12px 12px 12px 16px}
-.rt{font-size:18px;font-weight:700;overflow-wrap:anywhere}
-.rs{font-size:14px;color:#586174;overflow-wrap:anywhere}
-.rtime{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;flex:none}
-.exit{min-height:48px;padding:0 18px;font-size:16px;font-weight:700;background:#161B24;color:#fff;border:0;display:inline-flex;align-items:center;gap:8px;flex:none}
-.empty{margin:0;font-size:15px;color:#586174}
-.detail{padding:16px 20px;display:flex;flex-direction:column;gap:16px}
-dl{margin:0;display:grid;grid-template-columns:120px 1fr;gap:8px 12px;font-size:15px}
-dt{color:#586174}
-dd{margin:0;font-weight:600;overflow-wrap:anywhere}
-.sigview{min-height:80px;border:1px dashed #A7ADB6;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#586174;padding:4px;background:#fff}
-.sigview img{max-width:100%;max-height:160px}
-.guard{border:2px solid #1A5FD0}
-.guard h2{margin:0;font-size:18px;font-weight:700}
-.chk{min-height:52px;display:flex;align-items:center;gap:12px;padding:0 12px;border:1px solid #E3E8F0;border-radius:8px;font-size:17px;font-weight:600;cursor:pointer}
-.chk input{width:24px;height:24px;accent-color:#1A5FD0;margin:0}
-.pad{position:relative;height:150px;border:1px solid #A7ADB6;border-radius:8px;background:#F9FAFC}
-.pad canvas{display:block;width:100%;height:100%;touch-action:none}
-.pad .clear{position:absolute;right:8px;top:8px;min-height:44px;padding:0 12px;font-size:14px;font-weight:600;background:#fff;color:#161B24;border:1px solid #A7ADB6}
-.err{background:#FDECEC;border:1px solid #C62828;color:#8E1B1B;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;font-weight:600}
-.err button{min-height:44px;padding:0 14px;font-size:15px;font-weight:700;background:#fff;color:#8E1B1B;border:1px solid #C62828;flex:none}
-.msgs{padding:0 20px;display:flex;flex-direction:column;gap:8px}
-.msgs:empty{display:none}
-.msgs .err{margin-top:12px}
-.dock{position:fixed;left:0;right:0;bottom:0;padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;max-width:640px;margin:0 auto;pointer-events:none}
-.dock>*{pointer-events:auto}
-.undo,.toast{background:#161B24;color:#fff;border-radius:8px;padding:8px 8px 8px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25)}
-.toast{padding:14px}
-.undo button{min-height:44px;padding:0 16px;font-size:16px;font-weight:700;background:transparent;color:#C9DAF8;border:1px solid #586174;display:inline-flex;align-items:center;gap:8px}
-.spin{width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .7s linear infinite;flex:none}
+h1{font-size:1.35rem;margin:0 0 8px}
+h2{font-size:1rem;margin:0 0 6px}
+.hint{font-size:0.8rem;color:#586174;margin:4px 0}
+.btn{min-height:32px;padding:3px 12px;background:#EDF0F5;border:1px solid #A7ADB6;border-radius:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn:hover{background:#E3E8F0}
+.btn:disabled{opacity:.6;cursor:default}
+.btn.go{background:#1A5FD0;border-color:#174FB0;color:#FFFFFF;font-weight:bold}
+.btn.go:hover{background:#174FB0}
+.inp{height:32px;padding:2px 6px;border:1px solid #A7ADB6;border-radius:0;background:#FFFFFF;max-width:100%}
+.spin{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:999px;animation:s .7s linear infinite;flex:none}
 @keyframes s{to{transform:rotate(360deg)}}
-.loading{padding:24px 20px;color:#586174;font-size:15px}
+
+/* Top strip */
+.top{background:#EEF2F8;border-bottom:1px solid #C9DAF8;padding:6px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px}
+.top b{font-size:1.35rem}
+.who{font-size:0.8rem;color:#3F444C}
+.toplinks{display:flex;gap:14px;font-size:1rem}
+
+/* Sign-in */
+.signin{max-width:420px;margin:24px auto;padding:0 12px}
+.signin fieldset{border:1px solid #C9DAF8;padding:12px 14px 14px;margin:0 0 10px}
+.signin legend{font-weight:bold;padding:0 4px}
+.signin label{display:block;margin:10px 0 3px;font-weight:bold;font-size:1rem}
+.signin .inp{width:100%}
+.gates{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px}
+.gates label{display:inline-flex;align-items:center;gap:6px;font-weight:normal;margin:0;min-height:32px}
+.gates input{width:18px;height:18px;margin:0}
+
+/* Shell: folder links on the left (desktop), on top (phone) */
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0 16px;padding:10px 12px 40px;max-width:1280px;margin:0 auto}
+.side{font-size:1rem}
+.side h2{font-size:0.8rem;color:#586174;text-transform:uppercase;margin:12px 0 4px}
+.side h2:first-child{margin-top:0}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0}
+.side .lnk{display:block;padding:3px 6px;width:100%;text-decoration:none}
+.side .lnk:hover{text-decoration:underline}
+.side .lnk[aria-current="true"]{background:#C9DAF8;color:#161B24;font-weight:bold}
+main{min-width:0}
+
+/* Notices (yellow bar, as in basic HTML mail) */
+.notices{position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.notices:empty{display:none}
+.note{background:#FFF4D6;border:1px solid #B7791F;padding:5px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-weight:bold;font-size:1rem}
+.note.err{background:#FBFAF5;border-color:#B3261E;color:#B3261E}
+
+/* Search */
+.search{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px}
+.search .inp{flex:1 1 220px;min-width:0}
+.adv{border:1px solid #C9DAF8;background:#F6FAFD;padding:8px 10px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end}
+.adv label{display:flex;flex-direction:column;font-size:0.8rem;font-weight:bold;gap:2px}
+.adv .hint{flex-basis:100%;margin:0}
+.chips{font-size:0.8rem;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.chips:empty{display:none}
+.chip{background:#EDF0F5;border:1px solid #D6DCE5;padding:1px 6px}
+
+/* Pager */
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 14px;font-size:1rem;padding:4px 0}
+.pager .count{margin-right:auto;color:#3F444C}
+.pager select{height:28px;font-size:1rem}
+
+/* The list table */
+table.list{width:100%;border-collapse:collapse;border:1px solid #C9DAF8}
+.list th{background:#EEF2F8;text-align:left;font-size:0.8rem;padding:5px 8px;border-bottom:1px solid #C9DAF8;white-space:nowrap}
+.list td{padding:6px 8px;border-bottom:1px solid #E3E8F0;vertical-align:middle}
+.list tbody tr:nth-child(even){background:#F9FAFC}
+.list tbody tr:hover{background:#F6FAFD}
+.list .c-main .lnk{font-weight:bold}
+.list .c-time{white-space:nowrap}
+.list .c-act{text-align:right;white-space:nowrap;width:1%}
+.list .muted{color:#586174}
+.st{font-size:0.8rem;font-weight:bold;padding:1px 6px;border:1px solid;white-space:nowrap}
+.st.waiting{color:#24262B;background:#FFF4D6;border-color:#B7791F}
+.st.inside{color:#24262B;background:#FFFFFF;border-color:#2E9D6A}
+.st.out{color:#586174;background:#EDF0F5;border-color:#D6DCE5}
+.empty{padding:14px 8px;color:#586174;border:1px solid #C9DAF8;border-top:0}
+
+/* Detail */
+.back{margin:2px 0 8px;font-size:1rem}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+table.kv{border-collapse:collapse;width:100%}
+.kv th{text-align:left;font-weight:normal;color:#586174;width:130px;vertical-align:top;padding:4px 8px 4px 0;font-size:1rem}
+.kv td{padding:4px 0;font-weight:bold;overflow-wrap:anywhere}
+.box{border:1px solid #C9DAF8;padding:10px 12px}
+.box > h2{background:#EEF2F8;margin:-10px -12px 10px;padding:6px 12px;border-bottom:1px solid #C9DAF8}
+.sigview{min-height:70px;border:1px dashed #A7ADB6;display:flex;align-items:center;justify-content:center;font-size:0.8rem;color:#586174;padding:4px;background:#FFFFFF;margin-top:4px}
+.sigview img{max-width:100%;max-height:150px}
+.frow{margin:0 0 10px}
+.frow > label,.frow > .lbl{display:block;font-weight:bold;font-size:1rem;margin-bottom:3px}
+.frow .inp{width:100%}
+.chk,.frow > label.chk{display:flex;align-items:center;gap:8px;min-height:32px;font-weight:normal;margin:0}
+.chk input{width:18px;height:18px;margin:0}
+.pad{position:relative;height:150px;border:1px solid #A7ADB6;background:#F9FAFC}
+.pad canvas{display:block;width:100%;height:100%;touch-action:none}
+.pad .btn{position:absolute;right:6px;top:6px;background:#FFFFFF}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.split{position:relative;display:inline-flex}
+.split .go:first-child{border-radius:0}
+.split .more{border-radius:0;border-left:1px solid #C9DAF8;padding:3px 9px}
+.menu{position:absolute;left:0;bottom:calc(100% + 4px);background:#FFFFFF;border:1px solid #A7ADB6;box-shadow:0 2px 8px rgba(0,0,0,.2);min-width:100%;z-index:10;padding:3px 0}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 12px;white-space:nowrap;cursor:pointer}
+.menu button:hover,.menu button:focus{background:#EEF2F8}
+.loading{color:#586174;padding:10px 0}
+
+@media (min-width:900px){
+  .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+}
+
+/* Phone */
+@media (max-width:719px){
+  body{font-size:1rem}
+  .btn{min-height:44px;padding:6px 14px}
+  .inp{height:44px}
+  .pager select{height:40px}
+  .toplinks{gap:16px}
+  .toplinks .lnk,.back .lnk{min-height:36px}
+  .shell{grid-template-columns:minmax(0,1fr);padding:8px 10px 40px}
+  .side{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;border-bottom:1px solid #C9DAF8;padding-bottom:8px}
+  .side h2{display:none}
+  .side ul{display:flex;flex-wrap:wrap;gap:4px}
+  .side .lnk{width:auto;border:1px solid #C9DAF8;padding:8px 10px;min-height:40px}
+  .side .kinds .lnk{font-weight:bold}
+  .search .inp{flex-basis:100%}
+  .search .btn{flex:1}
+  table.list,.list tbody{display:block;border:0}
+  .list thead{display:none}
+  .list tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 4px;border-bottom:1px solid #E3E8F0;background:#FFFFFF!important}
+  .list td{display:block;padding:0;border:0;grid-column:1}
+  .list td.c-act{grid-column:2;grid-row:1 / span 6;align-self:center;width:auto}
+  .list td[data-l]::before{content:attr(data-l) ": ";color:#586174;font-weight:normal}
+  .list .c-main{font-size:1.35rem}
+  .empty{border:0;padding:12px 4px}
+  .kv th{width:110px}
+  .chk{min-height:44px}
+  .menu button{padding:12px 14px}
+}
 </style>
 </head>
 <body>
-<div class="app">
+
+<div class="top">
+  <div><b>PMW Guardhouse</b> <span id="t-gate"></span></div>
+  <div class="toplinks" id="t-links" hidden>
+    <span class="who" id="t-who"></span>
+    <button type="button" class="lnk" id="h-refresh">Muat semula</button>
+    <button type="button" class="lnk" id="h-change">Tukar</button>
+  </div>
+</div>
 
 <!-- Sign-in (also "Tukar": change gate or name) -->
-<section id="v-signin" hidden>
-  <div class="bar brand">
-    <div class="logo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
-    <div class="stack"><span class="t1">PMW Guardhouse</span><span class="t2">OSHES · Rekod Masuk Keluar</span></div>
-  </div>
-  <form id="f-signin" class="card signin" novalidate>
-    <h1 id="si-title">Log masuk</h1>
-    <div class="field" id="si-pw-wrap">
-      <label class="lbl" for="si-pw">Kata laluan</label>
-      <input class="inp" id="si-pw" type="password" autocomplete="current-password">
-    </div>
+<section id="v-signin" class="signin" hidden>
+  <form id="f-signin" novalidate>
     <fieldset>
-      <legend>Pintu pengawal</legend>
-      <div class="gates" id="si-gates">
-        <button type="button" class="gate" data-gate="f1f2" aria-pressed="false">F1 / F2</button>
-        <button type="button" class="gate" data-gate="f3" aria-pressed="false">F3</button>
-        <button type="button" class="gate" data-gate="f4" aria-pressed="false">F4</button>
-        <button type="button" class="gate" data-gate="corporate" aria-pressed="false">Corporate</button>
+      <legend id="si-title">Log masuk</legend>
+      <div id="si-pw-wrap">
+        <label for="si-pw">Kata laluan</label>
+        <input class="inp" id="si-pw" type="password" autocomplete="current-password">
+      </div>
+      <label id="si-gates-l">Pintu pengawal</label>
+      <div class="gates" id="si-gates" role="radiogroup" aria-labelledby="si-gates-l">
+        <label><input type="radio" name="gate" value="f1f2">F1 / F2</label>
+        <label><input type="radio" name="gate" value="f3">F3</label>
+        <label><input type="radio" name="gate" value="f4">F4</label>
+        <label><input type="radio" name="gate" value="corporate">Corporate</label>
+      </div>
+      <label for="si-name">Nama pengawal bertugas</label>
+      <input class="inp" id="si-name" type="text" maxlength="100" autocomplete="off">
+      <p class="hint">Disimpan pada peranti ini. Boleh ditukar bila-bila masa.</p>
+      <p id="si-err" class="note err" role="alert" hidden><span></span></p>
+      <div class="actions" style="margin-top:10px">
+        <button type="submit" class="btn go" id="si-go">Masuk</button>
+        <button type="button" class="btn" id="si-cancel" hidden>Batal</button>
+        <button type="button" class="btn" id="si-logout" hidden>Log keluar</button>
       </div>
     </fieldset>
-    <div class="field">
-      <label class="lbl" for="si-name">Nama pengawal bertugas</label>
-      <input class="inp" id="si-name" type="text" maxlength="100" autocomplete="off">
-      <span class="hint">Disimpan pada peranti ini. Boleh ditukar bila-bila masa.</span>
-    </div>
-    <div id="si-err" class="err" role="alert" hidden><span></span></div>
-    <button type="submit" class="primary" id="si-go">Masuk</button>
-    <button type="button" class="secondary" id="si-cancel" hidden>Batal</button>
-    <button type="button" class="secondary" id="si-logout" hidden>Log keluar</button>
   </form>
-  <p class="note">Sesi tamat selepas 12 jam. Terlalu banyak cubaan salah akan mengunci log masuk selama 5 minit.</p>
+  <p class="hint">Sesi tamat selepas 12 jam. Terlalu banyak cubaan salah akan mengunci log masuk selama 5 minit.</p>
 </section>
 
-<!-- Home: the two lists -->
-<section id="v-home" hidden>
-  <div class="bar home-bar">
-    <div class="stack"><span class="t1" id="h-gate"></span><span class="t2" id="h-sub"></span></div>
-    <div class="hbtns">
-      <button type="button" class="ghost icon" id="h-refresh" aria-label="Muat semula" title="Muat semula"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
-      <button type="button" class="ghost" id="h-change">Tukar</button>
+<div class="shell" id="shell" hidden>
+  <nav class="side" aria-label="Senarai">
+    <h2>Jenis</h2>
+    <ul class="kinds">
+      <li><button type="button" class="lnk" data-kind="contractor">Kenderaan / Kontraktor</button></li>
+      <li><button type="button" class="lnk" data-kind="visitor">Pelawat</button></li>
+    </ul>
+    <h2>Senarai</h2>
+    <ul class="secs">
+      <li><button type="button" class="lnk" data-sec="wait">Menunggu pengawal <span id="n-wait"></span></button></li>
+      <li><button type="button" class="lnk" data-sec="in">Masih di dalam <span id="n-in"></span></button></li>
+      <li><button type="button" class="lnk" data-sec="all">Semua rekod</button></li>
+    </ul>
+  </nav>
+
+  <main>
+    <div class="notices" aria-live="polite">
+      <div class="note" id="undo" hidden><span id="undo-t"></span><button type="button" class="lnk" id="undo-b">Batal</button></div>
+      <div class="note" id="toast" role="status" hidden></div>
+      <div id="h-msgs"></div>
     </div>
-  </div>
-  <div class="tabs" role="tablist">
-    <button type="button" role="tab" class="tab" id="tab-contractor" data-kind="contractor" aria-selected="true" aria-controls="lists">Kenderaan / Kontraktor</button>
-    <button type="button" role="tab" class="tab" id="tab-visitor" data-kind="visitor" aria-selected="false" aria-controls="lists">Pelawat</button>
-  </div>
-  <div class="msgs" id="h-msgs"></div>
-  <div class="lists" id="lists" role="tabpanel" aria-live="polite" aria-busy="false">
-    <h2 class="sec wait-h" id="h-wait-h">Menunggu pengawal</h2>
-    <div class="stack" style="gap:12px" id="h-wait"></div>
-    <h2 class="sec in-h" id="h-in-h">Masih di dalam</h2>
-    <div class="stack" style="gap:12px" id="h-in"></div>
-    <p class="hint" style="margin:8px 0 0">Hanya rekod 24 jam terakhir. Senarai dikemas kini setiap minit.</p>
-  </div>
-</section>
 
-<!-- Detail: arrival answers + guard section -->
-<section id="v-detail" hidden>
-  <div class="bar det-bar">
-    <button type="button" class="back" id="d-back" aria-label="Kembali"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
-    <span class="t1" id="d-title"></span>
-  </div>
-  <div class="detail" id="d-body" aria-busy="false">
-    <p class="loading" id="d-loading" hidden>Memuatkan…</p>
-    <div id="d-loaderr" class="err" role="alert" hidden><span></span><button type="button" id="d-reload">Cuba lagi</button></div>
-    <section class="card" id="d-info" style="gap:10px" hidden>
-      <h2 class="sec" style="color:#586174" id="d-info-h"></h2>
-      <dl id="d-dl"></dl>
-      <div class="field" style="gap:4px">
-        <span class="hint" id="d-sig-l"></span>
-        <div class="sigview" id="d-sig"></div>
+    <!-- Lists -->
+    <section id="v-home" hidden>
+      <h1 id="l-title"></h1>
+      <form class="search" id="f-search" role="search" novalidate>
+        <label for="q" class="hint" style="position:absolute;left:-9999px">Cari</label>
+        <input class="inp" id="q" type="search" maxlength="50" autocomplete="off" enterkeyhint="search">
+        <button type="submit" class="btn">Cari</button>
+        <button type="button" class="lnk" id="adv-t" aria-expanded="false" aria-controls="adv">Carian lanjut</button>
+      </form>
+      <div class="adv" id="adv" hidden>
+        <label>Dari tarikh<input class="inp" id="from" type="date"></label>
+        <label>Hingga tarikh<input class="inp" id="to" type="date"></label>
+        <label id="st-wrap">Status
+          <select class="inp" id="st">
+            <option value="">Semua</option>
+            <option value="waiting">Menunggu pengawal</option>
+            <option value="inside">Masih di dalam</option>
+            <option value="out">Sudah keluar</option>
+          </select>
+        </label>
+        <div class="actions">
+          <button type="button" class="btn go" id="adv-go">Guna</button>
+          <button type="button" class="btn" id="adv-clear">Set semula</button>
+        </div>
+        <p class="hint" id="adv-hint"></p>
       </div>
+      <div class="chips" id="chips"></div>
+      <div class="pager" id="pg-top"></div>
+      <div id="tbl-wrap" aria-live="polite" aria-busy="false">
+        <table class="list" id="tbl"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table>
+        <p class="empty" id="empty" hidden></p>
+      </div>
+      <div class="pager" id="pg-bot"></div>
+      <p class="hint" id="l-foot"></p>
     </section>
-    <form class="card guard" id="f-guard" novalidate hidden>
-      <h2 id="g-h">Bahagian Pengawal Keselamatan</h2>
-      <div class="field" data-only="contractor">
-        <label class="lbl" for="g-name">Nama pengawal bertugas</label>
-        <input class="inp" id="g-name" type="text" maxlength="100" autocomplete="off">
-      </div>
-      <fieldset data-only="contractor">
-        <legend>Pemeriksaan PPE</legend>
-        <label class="chk"><input type="checkbox" id="g-helmet">Safety Helmet</label>
-        <label class="chk"><input type="checkbox" id="g-shoe">Safety Shoe</label>
-        <label class="chk"><input type="checkbox" id="g-pants">Long Pants</label>
-      </fieldset>
-      <div class="field">
-        <label class="lbl" for="g-pass" id="g-pass-l">No pas</label>
-        <input class="inp" id="g-pass" type="text" inputmode="numeric" maxlength="100" autocomplete="off">
-      </div>
-      <div class="field" data-only="contractor">
-        <span class="lbl" id="g-sig-l">Tandatangan pengawal</span>
-        <div class="pad">
-          <canvas id="g-sig" aria-labelledby="g-sig-l" role="img"></canvas>
-          <button type="button" class="clear" id="g-clear">Padam</button>
+
+    <!-- Detail: arrival answers + guard section -->
+    <section id="v-detail" hidden>
+      <p class="back"><button type="button" class="lnk" id="d-back">« Kembali ke senarai</button></p>
+      <h1 id="d-title"></h1>
+      <p class="loading" id="d-loading" hidden>Memuatkan…</p>
+      <p id="d-loaderr" class="note err" role="alert" hidden><span></span><button type="button" class="lnk" id="d-reload">Cuba lagi</button></p>
+      <div class="dgrid" id="d-body" aria-busy="false">
+        <section class="box" id="d-info" hidden>
+          <h2 id="d-info-h"></h2>
+          <p style="margin:0 0 6px">Status: <span class="st" id="d-st"></span></p>
+          <table class="kv"><tbody id="d-kv"></tbody></table>
+          <p class="hint" id="d-sig-l" style="margin-top:10px"></p>
+          <div class="sigview" id="d-sig"></div>
+        </section>
+
+        <div>
+          <form class="box" id="f-guard" novalidate hidden>
+            <h2 id="g-h">Bahagian Pengawal Keselamatan</h2>
+            <div class="frow" data-only="contractor">
+              <label for="g-name">Nama pengawal bertugas</label>
+              <input class="inp" id="g-name" type="text" maxlength="100" autocomplete="off">
+            </div>
+            <fieldset class="frow" data-only="contractor" style="border:0;padding:0;margin:0 0 10px">
+              <legend class="lbl" style="font-weight:bold;font-size:1rem;padding:0">Pemeriksaan PPE</legend>
+              <label class="chk"><input type="checkbox" id="g-helmet">Safety Helmet</label>
+              <label class="chk"><input type="checkbox" id="g-shoe">Safety Shoe</label>
+              <label class="chk"><input type="checkbox" id="g-pants">Long Pants</label>
+            </fieldset>
+            <div class="frow">
+              <label for="g-pass" id="g-pass-l">No pas</label>
+              <input class="inp" id="g-pass" type="text" inputmode="numeric" maxlength="100" autocomplete="off">
+            </div>
+            <div class="frow" data-only="contractor">
+              <span class="lbl" id="g-sig-l">Tandatangan pengawal</span>
+              <div class="pad">
+                <canvas id="g-sig" aria-labelledby="g-sig-l" role="img"></canvas>
+                <button type="button" class="btn" id="g-clear">Padam</button>
+              </div>
+            </div>
+            <p id="g-err" class="note err" role="alert" hidden><span></span><button type="button" class="lnk" id="g-retry">Cuba lagi</button></p>
+            <div class="actions">
+              <span class="split">
+                <button type="submit" class="btn go" id="g-go">Hantar</button>
+                <button type="button" class="btn go more" id="g-more" aria-haspopup="true" aria-expanded="false" aria-controls="g-menu" aria-label="Lagi pilihan hantar" title="Lagi pilihan">…</button>
+                <span class="menu" id="g-menu" role="menu" hidden>
+                  <button type="button" role="menuitem" id="g-go-exit">Hantar &amp; rekod masa keluar</button>
+                </span>
+              </span>
+            </div>
+          </form>
+
+          <section class="box" id="d-exitbox" hidden>
+            <h2>Masih di dalam</h2>
+            <p class="hint" style="margin-top:0">Rekod masa keluar sekarang.</p>
+            <button type="button" class="btn go" id="d-exit">Keluar</button>
+          </section>
+
+          <p class="hint" id="d-ro" hidden>Rekod ini lebih lama daripada 7 hari, jadi hanya boleh dilihat. Kemas kini dalam aplikasi Dataverse.</p>
         </div>
       </div>
-      <div id="g-err" class="err" role="alert" hidden><span></span><button type="button" id="g-retry">Cuba lagi</button></div>
-      <button type="submit" class="primary big" id="g-go">Hantar</button>
-    </form>
-  </div>
-</section>
-
-</div>
-<div class="dock" aria-live="polite">
-  <div class="undo" id="undo" hidden><span id="undo-t"></span><button type="button" id="undo-b">Batal</button></div>
-  <div class="toast" id="toast" role="status" hidden></div>
+    </section>
+  </main>
 </div>
 
 <script>
 (function () {
   "use strict";
   var GATES = { f1f2: "F1 / F2", f3: "F3", f4: "F4", corporate: "Corporate" };
+  var KINDS = { contractor: "Kenderaan / Kontraktor", visitor: "Pelawat" };
+  var SECS = { wait: "Menunggu pengawal", "in": "Masih di dalam", all: "Semua rekod" };
+  var STATUS = { waiting: "Menunggu pengawal", inside: "Masih di dalam", out: "Sudah keluar" };
   var LOC = {
     contractor: { 471810000: "F1", 471810001: "F2", 471810002: "F3", 471810003: "F4", 471810004: "Corporate" },
     visitor: { 471810000: "F1", 471810001: "F2", 471810002: "F3", 471810003: "F4", 471810004: "Office", 471810005: "PMW Corporate" }
@@ -213,6 +334,7 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
   var MONTHS = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"];
   var MYT = 8 * 3600 * 1000;
   var REFRESH_MS = 60000, UNDO_MS = 60000;
+  var LIST_PAGE = 10;
   var MSG_LOCKED = "Terlalu banyak cubaan. Cuba lagi dalam 5 minit.";
   var MSG_OFFLINE = "Tiada sambungan. Semak internet dan cuba lagi.";
   var MSG_EXPIRED = "Sesi tamat. Sila log masuk semula.";
@@ -229,28 +351,43 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
   function recall(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function str(v) { return v == null ? "" : String(v).trim(); }
+  function norm(s) { return str(s).toLowerCase().replace(/\s+/g, ""); }
+  function todayMyt() { return new Date(Date.now() + MYT).toISOString().slice(0, 10); }
+  function dmy(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
 
   var state = {
     gate: GATES[recall("guard.gate")] ? recall("guard.gate") : "",
     name: recall("guard.name"),
     kind: "contractor",
-    lists: { contractor: null, visitor: null },
+    sec: "wait",
+    lists: { contractor: null, visitor: null },   // { waiting, inside, today, earliest }
+    range: { contractor: { from: "", to: "" }, visitor: { from: "", to: "" } },  // waiting/inside dates
+    find: {},             // "kind:sec" -> { q, page } for the waiting/inside lists
+    all: { contractor: null, visitor: null },     // { q, status, from, to, page, size, data }
     pending: {},          // ids with an exit request in flight
     listSeq: 0,
-    loading: 0,           // list requests in flight (refresh button busy while > 0)
-    loadedAt: 0,          // when a list last loaded, for the automatic refresh
+    allSeq: 0,
+    loading: 0,           // requests in flight (Muat semula busy while > 0)
+    loadedAt: 0,          // when the shown list last loaded, for the automatic refresh
     detailSeq: 0,
     signedIn: false,      // the server has accepted this page's session at least once
-    detail: null,         // { kind, id, title }
+    detail: null,         // { kind, id, title, status, editable }
     view: ""
   };
+  function find() {
+    var k = state.kind + ":" + state.sec;
+    return state.find[k] || (state.find[k] = { q: "", page: 1 });
+  }
+  function allState() {
+    return state.all[state.kind] || (state.all[state.kind] = { q: "", status: "", from: "", to: "", page: 1, size: 25, data: null });
+  }
 
   /* ---------- server ---------- */
   function call(action, method, data) {
     var url = "/api/guard?action=" + encodeURIComponent(action);
     var opts = { method: method, credentials: "same-origin", headers: { Accept: "application/json" } };
     if (method === "GET") {
-      for (var k in data) url += "&" + encodeURIComponent(k) + "=" + encodeURIComponent(data[k]);
+      for (var k in data) if (data[k] !== "" && data[k] != null) url += "&" + encodeURIComponent(k) + "=" + encodeURIComponent(data[k]);
     } else {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(data || {});
@@ -283,11 +420,17 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     if (on && !s) btn.insertBefore(mk("span", "spin"), btn.firstChild).setAttribute("aria-hidden", "true");
     if (!on && s) s.remove();
   }
+  function loadingStart() { state.loading++; $("h-refresh").disabled = true; }
+  function loadingEnd() { state.loading--; if (!state.loading) $("h-refresh").disabled = false; }
 
   /* ---------- views ---------- */
   function show(view) {
     state.view = view;
-    ["signin", "home", "detail"].forEach(function (v) { $("v-" + v).hidden = v !== view; });
+    $("v-signin").hidden = view !== "signin";
+    $("shell").hidden = view === "signin";
+    $("t-links").hidden = view === "signin";
+    $("v-home").hidden = view !== "home";
+    $("v-detail").hidden = view !== "detail";
     window.scrollTo(0, 0);
   }
 
@@ -297,15 +440,15 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     t.textContent = text;
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 5000);
   }
 
   function errorBox(text, retry) {
-    var box = mk("div", "err");
+    var box = mk("p", "note err");
     box.setAttribute("role", "alert");
     box.appendChild(mk("span", "", text));
     if (retry) {
-      var b = mk("button", "", "Cuba lagi");
+      var b = mk("button", "lnk", "Cuba lagi");
       b.type = "button";
       b.addEventListener("click", function () { box.remove(); retry(); });
       box.appendChild(b);
@@ -322,12 +465,19 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
   }
   function clearHomeError() { $("h-msgs").textContent = ""; }
 
+  function setTop() {
+    $("t-gate").textContent = state.gate ? "· " + GATES[state.gate] : "";
+    $("t-who").textContent = state.name;
+  }
+
   /* ---------- sign-in / Tukar ---------- */
-  var chosenGate = "";
+  function chosenGate() {
+    var r = document.querySelector('#si-gates input:checked');
+    return r ? r.value : "";
+  }
   function pickGate(g) {
-    chosenGate = g;
-    var bs = $("si-gates").querySelectorAll(".gate");
-    for (var i = 0; i < bs.length; i++) bs[i].setAttribute("aria-pressed", bs[i].getAttribute("data-gate") === g ? "true" : "false");
+    var rs = document.querySelectorAll('#si-gates input');
+    for (var i = 0; i < rs.length; i++) rs[i].checked = rs[i].value === g;
   }
   function signinError(text) {
     $("si-err").hidden = !text;
@@ -341,7 +491,7 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     stopUndo();
     $("si-title").textContent = changing ? "Tukar pintu atau nama" : "Log masuk";
     $("si-pw-wrap").hidden = changing;
-    $("si-go").lastChild.textContent = changing ? "Simpan" : "Masuk";
+    $("si-go").textContent = changing ? "Simpan" : "Masuk";
     $("si-cancel").hidden = !changing;
     $("si-logout").hidden = !changing;
     $("si-pw").value = "";
@@ -349,13 +499,9 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     pickGate(state.gate);
     signinError(message || "");
     busy($("si-go"), false);
+    setTop();
     show("signin");
   }
-
-  $("si-gates").addEventListener("click", function (e) {
-    var b = e.target.closest(".gate");
-    if (b) pickGate(b.getAttribute("data-gate"));
-  });
 
   $("f-signin").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -363,15 +509,19 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     if (btn.disabled) return;
     var name = str($("si-name").value);
     var pw = $("si-pw").value;
+    var gate = chosenGate();
     if (!changing && !pw) return signinError("Masukkan kata laluan.");
-    if (!GATES[chosenGate]) return signinError("Pilih pintu pengawal.");
+    if (!GATES[gate]) return signinError("Pilih pintu pengawal.");
     if (!name) return signinError("Masukkan nama pengawal bertugas.");
     signinError("");
     var save = function () {
-      if (chosenGate !== state.gate) state.lists = { contractor: null, visitor: null };
-      state.gate = chosenGate;
+      if (gate !== state.gate) {
+        state.lists = { contractor: null, visitor: null };
+        state.all = { contractor: null, visitor: null };
+      }
+      state.gate = gate;
       state.name = name;
-      keep("guard.gate", chosenGate);
+      keep("guard.gate", gate);
       keep("guard.name", name);
       $("si-pw").value = "";
       goHome(true);
@@ -396,121 +546,380 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     });
   });
 
-  /* ---------- home lists ---------- */
-  function hhmm(full) {
-    var m = /(\d{2}:\d{2})$/.exec(str(full));
-    return m ? m[1] : "";
-  }
+  /* ---------- time helpers ---------- */
   function nowMyt() {
     var d = new Date(Date.now() + MYT);
     return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
   }
-
-  function goHome(reload) {
-    clearHomeError();
-    $("h-gate").textContent = "Guardhouse · " + (GATES[state.gate] || "");
-    show("home");
-    renderTabs();
-    renderLists();
-    if (reload || !state.lists[state.kind]) loadList();
+  // "DD/MM/YYYY HH:mm" -> "HH:mm" today, else "DD/MM HH:mm".
+  function shortTime(full) {
+    var m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2})$/.exec(str(full));
+    if (!m) return str(full);
+    return m[3] + "-" + m[2] + "-" + m[1] === todayMyt() ? m[4] : m[1] + "/" + m[2] + " " + m[4];
   }
 
-  function renderTabs() {
-    ["contractor", "visitor"].forEach(function (k) {
-      $("tab-" + k).setAttribute("aria-selected", k === state.kind ? "true" : "false");
+  /* ---------- home ---------- */
+  function goHome(reload) {
+    clearHomeError();
+    setTop();
+    show("home");
+    renderNav();
+    syncSearch();
+    renderList();
+    if (state.sec === "all") { if (reload || !allState().data) loadAll(); }
+    else if (reload || !state.lists[state.kind]) loadList();
+  }
+
+  function renderNav() {
+    var ks = document.querySelectorAll(".side [data-kind]");
+    for (var i = 0; i < ks.length; i++) ks[i].setAttribute("aria-current", ks[i].getAttribute("data-kind") === state.kind ? "true" : "false");
+    var ss = document.querySelectorAll(".side [data-sec]");
+    for (var j = 0; j < ss.length; j++) ss[j].setAttribute("aria-current", ss[j].getAttribute("data-sec") === state.sec && state.view === "home" ? "true" : "false");
+    var l = state.lists[state.kind];
+    $("n-wait").textContent = l ? "(" + l.waiting.length + ")" : "";
+    $("n-in").textContent = l ? "(" + l.inside.length + ")" : "";
+  }
+
+  document.querySelector(".side").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    var kind = b.getAttribute("data-kind"), sec = b.getAttribute("data-sec");
+    if (kind) state.kind = kind;
+    if (sec) state.sec = sec;
+    if (state.view === "detail") state.detailSeq++;
+    goHome(false);
+  });
+
+  // Put the section's saved search and filters into the inputs.
+  function syncSearch() {
+    var isAll = state.sec === "all";
+    var a = allState();
+    var rg = state.range[state.kind];
+    var l = state.lists[state.kind];
+    $("q").value = isAll ? a.q : find().q;
+    $("q").placeholder = state.kind === "contractor" ? "Cari no kenderaan atau nama pemandu" : "Cari nama pelawat";
+    $("from").value = isAll ? a.from : rg.from;
+    $("to").value = isAll ? a.to : rg.to;
+    $("st-wrap").hidden = !isAll;
+    $("st").value = isAll ? a.status : "";
+    var today = (l && l.today) || todayMyt();
+    $("from").max = $("to").max = today;
+    $("from").min = $("to").min = isAll ? "" : ((l && l.earliest) || "");
+    $("adv-hint").textContent = isAll
+      ? "Kosongkan tarikh untuk semua rekod sejak awal."
+      : "Julat tarikh digunakan untuk Menunggu pengawal dan Masih di dalam (hanya 7 hari terakhir). Kosong = 24 jam terakhir.";
+  }
+
+  $("adv-t").addEventListener("click", function () {
+    var open = $("adv").hidden;
+    $("adv").hidden = !open;
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+    this.textContent = open ? "Sembunyi carian lanjut" : "Carian lanjut";
+  });
+
+  $("f-search").addEventListener("submit", function (e) {
+    e.preventDefault();
+    applySearch();
+  });
+  // Waiting/inside are filtered as the guard types; all records ask the server on Cari.
+  $("q").addEventListener("input", function () {
+    if (state.sec === "all") return;
+    find().q = this.value;
+    find().page = 1;
+    renderList();
+  });
+
+  function applySearch() {
+    if (state.sec === "all") {
+      var a = allState();
+      a.q = str($("q").value);
+      a.page = 1;
+      return loadAll();
+    }
+    find().q = $("q").value;
+    find().page = 1;
+    renderList();
+  }
+
+  $("adv-go").addEventListener("click", function () {
+    var from = $("from").value, to = $("to").value;
+    if (!!from !== !!to) return homeError("Pilih kedua-dua tarikh, Dari dan Hingga.");
+    if (from && to && from > to) return homeError("Tarikh Dari mesti sebelum tarikh Hingga.");
+    clearHomeError();
+    if (state.sec === "all") {
+      var a = allState();
+      a.from = from; a.to = to; a.status = $("st").value; a.q = str($("q").value); a.page = 1;
+      return loadAll();
+    }
+    state.range[state.kind] = { from: from, to: to };
+    find().q = $("q").value;
+    resetListPages();
+    loadList();
+  });
+  $("adv-clear").addEventListener("click", function () {
+    $("from").value = $("to").value = "";
+    $("st").value = "";
+    $("q").value = "";
+    clearHomeError();
+    if (state.sec === "all") {
+      var a = allState();
+      a.from = a.to = a.status = a.q = ""; a.page = 1;
+      return loadAll();
+    }
+    state.range[state.kind] = { from: "", to: "" };
+    find().q = "";
+    resetListPages();
+    loadList();
+  });
+  function resetListPages() {
+    ["wait", "in"].forEach(function (s) { var f = state.find[state.kind + ":" + s]; if (f) f.page = 1; });
+  }
+
+  // Active filters, each with a link to remove it.
+  function renderChips() {
+    var c = $("chips");
+    c.textContent = "";
+    var isAll = state.sec === "all", a = allState(), rg = state.range[state.kind];
+    var q = isAll ? a.q : str(find().q);
+    var from = isAll ? a.from : rg.from, to = isAll ? a.to : rg.to;
+    function chip(text, clear) {
+      var s = mk("span", "chip", text + " ");
+      var x = mk("button", "lnk", "buang");
+      x.type = "button";
+      x.setAttribute("aria-label", "Buang penapis " + text);
+      x.addEventListener("click", clear);
+      s.appendChild(x);
+      c.appendChild(s);
+    }
+    if (q) chip("Carian: " + q, function () {
+      if (isAll) { a.q = ""; a.page = 1; syncSearch(); return loadAll(); }
+      find().q = ""; find().page = 1; syncSearch(); renderList();
+    });
+    if (from && to) chip("Tarikh: " + dmy(from) + " – " + dmy(to), function () {
+      if (isAll) { a.from = a.to = ""; a.page = 1; syncSearch(); return loadAll(); }
+      state.range[state.kind] = { from: "", to: "" }; resetListPages(); syncSearch(); loadList();
+    });
+    if (isAll && a.status) chip("Status: " + STATUS[a.status], function () {
+      a.status = ""; a.page = 1; syncSearch(); loadAll();
     });
   }
 
-  function setSub(updated) {
-    $("h-sub").textContent = state.name + (updated ? " · dikemas kini " + updated : "");
-  }
-
+  /* ---------- waiting / inside (one request per kind) ---------- */
   function loadList() {
     if (!state.gate) return showSignin(false, "");
-    var seq = ++state.listSeq, kind = state.kind;
-    $("lists").setAttribute("aria-busy", "true");
-    if (!state.lists[kind]) $("h-sub").textContent = state.name + " · memuatkan…";
-    state.loading++;
-    busy($("h-refresh"), true);
-    call("list", "GET", { kind: kind, gate: state.gate }).then(function (r) {
-      state.loading--;
-      if (!state.loading) busy($("h-refresh"), false);
+    var seq = ++state.listSeq, kind = state.kind, rg = state.range[kind];
+    $("tbl-wrap").setAttribute("aria-busy", "true");
+    if (!state.lists[kind]) $("t-who").textContent = state.name + " · memuatkan…";
+    loadingStart();
+    call("list", "GET", { kind: kind, gate: state.gate, from: rg.from, to: rg.to }).then(function (r) {
+      loadingEnd();
       if (seq !== state.listSeq) return;
-      if (r.ok) state.loadedAt = Date.now();
-      $("lists").setAttribute("aria-busy", "false");
+      $("tbl-wrap").setAttribute("aria-busy", "false");
       if (r.handled) return;
       if (!r.ok) {
-        setSub("");
+        $("t-who").textContent = state.name;
         homeError(r.error, loadList);
         listError = true;
         return;
       }
+      if (state.sec !== "all") state.loadedAt = Date.now();
       if (listError) clearHomeError();
       state.lists[kind] = {
         waiting: Array.isArray(r.data.waiting) ? r.data.waiting : [],
-        inside: Array.isArray(r.data.inside) ? r.data.inside : []
+        inside: Array.isArray(r.data.inside) ? r.data.inside : [],
+        today: typeof r.data.today === "string" ? r.data.today : todayMyt(),
+        earliest: typeof r.data.earliest === "string" ? r.data.earliest : ""
       };
-      setSub(nowMyt());
-      if (state.view === "home" && state.kind === kind) renderLists();
+      $("t-who").textContent = state.name + " · dikemas kini " + nowMyt();
+      if (state.view === "home" && state.kind === kind) {
+        renderNav();
+        if (state.sec !== "all") { syncDateLimits(); renderList(); }
+      }
+    });
+  }
+  function syncDateLimits() {
+    var l = state.lists[state.kind];
+    if (!l || state.sec === "all") return;
+    $("from").max = $("to").max = l.today;
+    $("from").min = $("to").min = l.earliest;
+  }
+
+  /* ---------- all records (server pages) ---------- */
+  function loadAll() {
+    if (!state.gate) return showSignin(false, "");
+    var a = allState(), kind = state.kind, seq = ++state.allSeq;
+    $("tbl-wrap").setAttribute("aria-busy", "true");
+    loadingStart();
+    renderChips();
+    call("all", "GET", { kind: kind, gate: state.gate, page: a.page, pageSize: a.size, q: a.q, status: a.status, from: a.from, to: a.to }).then(function (r) {
+      loadingEnd();
+      if (seq !== state.allSeq) return;
+      $("tbl-wrap").setAttribute("aria-busy", "false");
+      if (r.handled) return;
+      if (!r.ok) {
+        homeError(r.error, loadAll);
+        listError = true;
+        return;
+      }
+      if (state.sec === "all") state.loadedAt = Date.now();
+      if (listError) clearHomeError();
+      a.data = {
+        rows: Array.isArray(r.data.rows) ? r.data.rows : [],
+        total: typeof r.data.total === "number" ? r.data.total : -1,
+        more: r.data.more === true
+      };
+      $("t-who").textContent = state.name + " · dikemas kini " + nowMyt();
+      if (state.view === "home" && state.kind === kind && state.sec === "all") renderList();
     });
   }
 
-  function renderLists() {
-    var data = state.lists[state.kind] || { waiting: [], inside: [] };
-    var kind = state.kind;
-    var w = $("h-wait"), n = $("h-in");
-    w.textContent = "";
-    n.textContent = "";
-    $("h-wait-h").textContent = "Menunggu pengawal (" + data.waiting.length + ")";
-    $("h-in-h").textContent = "Masih di dalam (" + data.inside.length + ")";
-    if (!state.lists[kind]) return;
-    if (!data.waiting.length) w.appendChild(mk("p", "empty", "Tiada rekod."));
-    if (!data.inside.length) n.appendChild(mk("p", "empty", "Tiada rekod."));
-
-    data.waiting.forEach(function (row) {
-      var b = mk("button", "row");
+  /* ---------- table ---------- */
+  function columns() {
+    var c = state.kind === "contractor", sec = state.sec;
+    var cols = [];
+    cols.push({ h: c ? "No kenderaan" : "Nama", cls: "c-main", cell: function (row) {
+      var b = mk("button", "lnk", str(row.title) || "—");
       b.type = "button";
-      var txt = mk("span", "stack");
-      txt.appendChild(mk("span", "rt", str(row.title) || "—"));
-      if (str(row.subtitle)) txt.appendChild(mk("span", "rs", str(row.subtitle)));
-      var t = mk("span", "rtime", hhmm(row.time));
-      t.insertAdjacentHTML("beforeend", '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#586174" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>');
-      b.appendChild(txt);
-      b.appendChild(t);
-      b.addEventListener("click", function () { openDetail(kind, row); });
-      w.appendChild(b);
-    });
-
-    data.inside.forEach(function (row) {
-      var d = mk("div", "row in");
-      var txt = mk("div", "stack");
-      txt.appendChild(mk("span", "rt", str(row.title) || "—"));
-      var sub = [str(row.subtitle), hhmm(row.time) ? "masuk " + hhmm(row.time) : ""].filter(Boolean).join(" · ");
-      if (sub) txt.appendChild(mk("span", "rs", sub));
-      var b = mk("button", "exit", "Keluar");
-      b.type = "button";
-      b.setAttribute("aria-label", "Keluar " + (str(row.title) || ""));
-      if (state.pending[row.id]) busy(b, true);
-      b.addEventListener("click", function () { doExit(kind, row, b); });
-      d.appendChild(txt);
-      d.appendChild(b);
-      n.appendChild(d);
-    });
+      b.addEventListener("click", function () { openDetail(state.kind, row); });
+      return b;
+    } });
+    if (c) cols.push({ h: "Pemandu", l: "Pemandu", cell: function (row) { return str(row.name) || "—"; } });
+    cols.push({ h: "Syarikat · Tujuan", cls: "muted", cell: function (row) { return str(row.subtitle); } });
+    if (sec === "all") {
+      cols.push({ h: "Masuk", l: "Masuk", cls: "c-time", cell: function (row) { return str(row.entry) || "—"; } });
+      cols.push({ h: "Keluar", l: "Keluar", cls: "c-time", cell: function (row) { return str(row.exit) || "—"; } });
+      cols.push({ h: "No pas", l: "No pas", cell: function (row) { return str(row.pass) || "—"; } });
+      cols.push({ h: "Status", cls: "c-act", cell: function (row) { return mk("span", "st " + row.status, STATUS[row.status] || ""); } });
+    } else {
+      cols.push({ h: "Masuk", l: "Masuk", cls: "c-time", cell: function (row) { return shortTime(row.time) || "—"; } });
+      cols.push({ h: "", cls: "c-act", cell: function (row) {
+        if (sec === "wait") {
+          var o = mk("button", "btn", "Isi »");
+          o.type = "button";
+          o.setAttribute("aria-label", "Isi bahagian pengawal " + (str(row.title) || ""));
+          o.addEventListener("click", function () { openDetail(state.kind, row); });
+          return o;
+        }
+        var kind = state.kind;
+        var b = mk("button", "btn go", "Keluar");
+        b.type = "button";
+        b.setAttribute("aria-label", "Keluar " + (str(row.title) || ""));
+        if (state.pending[row.id]) busy(b, true);
+        b.addEventListener("click", function () { doExit(kind, row, b); });
+        return b;
+      } });
+    }
+    return cols;
   }
 
-  document.querySelector(".tabs").addEventListener("click", function (e) {
-    var t = e.target.closest(".tab");
-    if (!t || t.getAttribute("data-kind") === state.kind) return;
-    state.kind = t.getAttribute("data-kind");
-    clearHomeError();
-    renderTabs();
-    renderLists();
-    loadList();
-  });
+  function renderList() {
+    var isAll = state.sec === "all";
+    $("l-title").textContent = SECS[state.sec] + " — " + KINDS[state.kind];
+    renderChips();
+    var cols = columns();
+    var head = $("thead"), body = $("tbody");
+    head.textContent = "";
+    body.textContent = "";
+    cols.forEach(function (c) { head.appendChild(mk("th", "", c.h)); });
+
+    var rows = [], first = 0, total = 0, loaded = false, pg = {};
+    if (isAll) {
+      var a = allState();
+      loaded = !!a.data;
+      if (loaded) {
+        rows = a.data.rows;
+        first = (a.page - 1) * a.size;
+        total = a.data.total;
+        pg = {
+          count: rows.length ? (first + 1) + "–" + (first + rows.length) + (total > 0 ? " daripada " + (total >= 5000 ? "5000+" : total) : "") : "",
+          prev: a.page > 1, next: a.data.more,
+          last: total > 0 && total < 5000 ? Math.ceil(total / a.size) : 0,
+          page: a.page, size: a.size,
+          go: function (p) { a.page = p; loadAll(); window.scrollTo(0, 0); },
+          resize: function (n) { a.size = n; a.page = 1; loadAll(); }
+        };
+      }
+      $("l-foot").textContent = "Semua rekod pintu ini, dari terbaru ke terlama. Rekod lebih 7 hari hanya boleh dilihat.";
+    } else {
+      var l = state.lists[state.kind], f = find();
+      loaded = !!l;
+      if (loaded) {
+        var all = state.sec === "wait" ? l.waiting : l.inside;
+        var q = norm(f.q);
+        var hits = q ? all.filter(function (r) { return norm(r.title).indexOf(q) >= 0 || norm(r.name).indexOf(q) >= 0; }) : all;
+        total = hits.length;
+        var pages = Math.max(1, Math.ceil(total / LIST_PAGE));
+        if (f.page > pages) f.page = pages;
+        first = (f.page - 1) * LIST_PAGE;
+        rows = hits.slice(first, first + LIST_PAGE);
+        pg = {
+          count: total ? (first + 1) + "–" + (first + rows.length) + " daripada " + total : "",
+          prev: f.page > 1, next: f.page < pages, last: pages, page: f.page,
+          go: function (p) { f.page = p; renderList(); window.scrollTo(0, 0); }
+        };
+      }
+      var rg = state.range[state.kind];
+      $("l-foot").textContent = (rg.from ? "Rekod " + dmy(rg.from) + " – " + dmy(rg.to) + "." : "Hanya rekod 24 jam terakhir.") + " Senarai dikemas kini setiap minit.";
+    }
+
+    rows.forEach(function (row) {
+      var tr = mk("tr");
+      cols.forEach(function (c) {
+        var td = mk("td", c.cls || "");
+        if (c.l) td.setAttribute("data-l", c.l);
+        var v = c.cell(row);
+        if (typeof v === "string") td.textContent = v; else td.appendChild(v);
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    $("tbl").hidden = loaded && !rows.length;
+    var empty = $("empty");
+    empty.hidden = !loaded || !!rows.length;
+    var filtered = isAll ? (allState().q || allState().status || allState().from) : str(find().q);
+    empty.textContent = filtered ? "Tiada rekod sepadan dengan carian." : "Tiada rekod.";
+    if (!loaded) { empty.hidden = false; empty.textContent = "Memuatkan…"; $("tbl").hidden = true; }
+    pager($("pg-top"), loaded && rows.length ? pg : null);
+    pager($("pg-bot"), loaded && rows.length ? pg : null);
+  }
+
+  function pager(el, pg) {
+    el.textContent = "";
+    if (!pg) return;
+    el.appendChild(mk("span", "count", pg.count));
+    if (pg.resize) {
+      var lab = mk("label", "", "Setiap halaman ");
+      var sel = mk("select", "inp");
+      [10, 25, 50].forEach(function (n) {
+        var o = mk("option", "", String(n));
+        o.value = String(n);
+        if (n === pg.size) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener("change", function () { pg.resize(Number(sel.value)); });
+      lab.appendChild(sel);
+      el.appendChild(lab);
+    }
+    function link(text, label, enabled, to) {
+      var b = mk("button", "lnk", text);
+      b.type = "button";
+      b.setAttribute("aria-label", label);
+      b.disabled = !enabled;
+      if (enabled) b.addEventListener("click", function () { pg.go(to); });
+      el.appendChild(b);
+    }
+    link("« Terbaru", "Halaman pertama", pg.prev, 1);
+    link("‹ Sebelum", "Halaman sebelum", pg.prev, pg.page - 1);
+    el.appendChild(mk("span", "", "Halaman " + pg.page + (pg.last ? " / " + pg.last : "")));
+    link("Seterusnya ›", "Halaman seterusnya", pg.next, pg.page + 1);
+    if (pg.last) link("Terlama »", "Halaman terakhir", pg.next, pg.last);
+  }
+
   $("h-change").addEventListener("click", function () { showSignin(true, ""); });
-
   $("h-refresh").addEventListener("click", function () {
-    if (!state.loading) loadList();
+    if (state.loading) return;
+    if (state.view === "detail" && state.detail) return openDetail(state.detail.kind, state.detail, true);
+    if (state.sec === "all") loadAll(); else loadList();
   });
 
   // Automatic refresh: once a minute, and when the phone wakes only if the list is
@@ -518,13 +927,13 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
   function refreshIfVisible() {
     if (document.hidden || state.view !== "home" || state.loading) return;
     if (Date.now() - state.loadedAt < REFRESH_MS / 2) return;
-    loadList();
+    if (state.sec === "all") loadAll(); else loadList();
   }
   setInterval(refreshIfVisible, REFRESH_MS);
   document.addEventListener("visibilitychange", refreshIfVisible);
 
   /* ---------- Keluar and Batal ---------- */
-  function exitClock(kind, at) {
+  function exitClock(at) {
     var t = new Date(at).getTime();
     if (isNaN(t)) return "";
     // Exit times are true UTC for both tables (as Dataverse's own form stores them).
@@ -532,32 +941,40 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
   }
 
+  // Drop older list responses still on their way: they could bring an exited row back.
+  function afterExitChange() {
+    state.listSeq++;
+    state.allSeq++;
+  }
+
   function doExit(kind, row, btn) {
     if (state.pending[row.id]) return;
     state.pending[row.id] = true;
     busy(btn, true);
-    if (!btn && state.view === "home" && state.kind === kind) renderLists();
+    if (!btn && state.view === "home" && state.kind === kind) renderList();
     clearHomeError();
     call("exit", "POST", { kind: kind, id: row.id, gate: state.gate }).then(function (r) {
       delete state.pending[row.id];
       busy(btn, false);
       if (r.handled) return;
       if (r.ok) {
-        // Drop any older list response still on its way: it could bring this row back.
-        state.listSeq++;
+        afterExitChange();
         var list = state.lists[kind];
         if (list) list.inside = list.inside.filter(function (x) { return x.id !== row.id; });
-        if (state.view === "home" && state.kind === kind) renderLists();
         startUndo(kind, row, r.data.at);
-        return loadList();
+        if (state.view === "detail") return backHome("", true);
+        if (state.view === "home" && state.kind === kind) { renderNav(); renderList(); }
+        return state.sec === "all" ? loadAll() : loadList();
       }
       if (r.status === 409 || r.status === 404) {
+        if (state.view === "detail") return backHome(r.error, true);
         homeError(r.error);
-        return loadList();
+        return state.sec === "all" ? loadAll() : loadList();
       }
+      if (state.view === "detail") return guardError(r.error, false);
       // The list may have redrawn mid-request with a spinning button; redraw without it.
-      if (state.view === "home" && state.kind === kind) renderLists();
-      homeError(r.error, function () { doExit(kind, row, btn.isConnected ? btn : null); });
+      if (state.view === "home" && state.kind === kind) renderList();
+      homeError(r.error, function () { doExit(kind, row, btn && btn.isConnected ? btn : null); });
     });
   }
 
@@ -566,7 +983,7 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     stopUndo();
     if (typeof at !== "string") return;
     undo = { kind: kind, id: row.id, at: at, gate: state.gate };
-    $("undo-t").textContent = (str(row.title) || "Rekod") + " keluar " + exitClock(kind, at);
+    $("undo-t").textContent = (str(row.title) || "Rekod") + " keluar " + exitClock(at) + ".";
     busy($("undo-b"), false);
     $("undo").hidden = false;
     undoTimer = setTimeout(stopUndo, UNDO_MS);
@@ -588,17 +1005,22 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
       if (r.ok) {
         stopUndo();
         toast("Keluar dibatalkan.");
-        return loadList();
+        return reloadShown();
       }
       if (r.status === 409 || r.status === 404) {
         stopUndo();
         homeError(r.error);
-        return loadList();
+        return reloadShown();
       }
       if (undo === u) homeError(r.error, doUndo);
     });
   }
   $("undo-b").addEventListener("click", doUndo);
+  function reloadShown() {
+    if (state.view === "detail" && state.detail) return openDetail(state.detail.kind, state.detail, true);
+    if (state.view !== "home") return;
+    if (state.sec === "all") loadAll(); else loadList();
+  }
 
   /* ---------- detail ---------- */
   function fmtMyt(stored, wallClock) {
@@ -608,23 +1030,36 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear() + ", " + pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
   }
 
-  function openDetail(kind, row) {
+  // Android back / browser back returns from a record to the list.
+  window.addEventListener("popstate", function () {
+    if (state.view === "detail") backHome("", false);
+  });
+
+  function openDetail(kind, row, again) {
     var seq = ++state.detailSeq;
+    if (!again && !(history.state && history.state.guardDetail)) {
+      try { history.pushState({ guardDetail: true }, ""); } catch (e) { /* ignore */ }
+    }
     state.detail = { kind: kind, id: row.id, title: str(row.title) };
-    $("d-title").textContent = kind === "visitor" ? "Pelawat · " + (str(row.title) || "—") : (str(row.title) || "—");
+    $("d-title").textContent = (kind === "visitor" ? "Pelawat · " : "") + (str(row.title) || "—");
     $("d-info").hidden = true;
     $("f-guard").hidden = true;
+    $("d-exitbox").hidden = true;
+    $("d-ro").hidden = true;
     $("d-loaderr").hidden = true;
     $("d-loading").hidden = false;
     $("d-body").setAttribute("aria-busy", "true");
     resetGuardForm(kind);
     show("detail");
+    renderNav();
+    loadingStart();
     call("get", "GET", { kind: kind, id: row.id, gate: state.gate }).then(function (r) {
+      loadingEnd();
       if (seq !== state.detailSeq || state.view !== "detail") return;
       $("d-loading").hidden = true;
       $("d-body").setAttribute("aria-busy", "false");
       if (r.handled) return;
-      if (r.ok && r.data && r.data.record) return renderDetail(kind, r.data.record);
+      if (r.ok && r.data && r.data.record) return renderDetail(kind, r.data);
       if (r.status === 404 || r.status === 409) return backHome(r.error, true);
       $("d-loaderr").firstChild.textContent = r.error;
       $("d-loaderr").hidden = false;
@@ -632,18 +1067,28 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
   }
   $("d-reload").addEventListener("click", function () {
     var d = state.detail;
-    if (d) openDetail(d.kind, { id: d.id, title: d.title });
+    if (d) openDetail(d.kind, d, true);
   });
 
   function backHome(errText, reload) {
     state.detailSeq++;
+    closeMenu();
+    if (history.state && history.state.guardDetail) {
+      try { history.replaceState(null, ""); } catch (e) { /* ignore */ }
+    }
     goHome(reload);
     if (errText) homeError(errText);
   }
-  $("d-back").addEventListener("click", function () { backHome("", false); });
+  $("d-back").addEventListener("click", function () {
+    if (history.state && history.state.guardDetail) history.back();
+    else backHome("", false);
+  });
 
-  function renderDetail(kind, rec) {
+  function renderDetail(kind, data) {
+    var rec = data.record, status = data.status, editable = data.editable !== false;
     var c = kind === "contractor";
+    state.detail.status = status;
+    var exitAt = c ? rec.cr336_masakeluarkenderaan : rec.cr336_timeout;
     var rows = c ? [
       ["Nama", rec.cr336_fullname52ed],
       ["No kenderaan", rec.cr336_vehiclenumber52ed],
@@ -664,13 +1109,22 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
       ["Butiran", rec.cr336_purposeofvisit],
       ["Masuk", fmtMyt(rec.cr336_timein || rec.createdon, false)]
     ];
-    $("d-info-h").textContent = c ? "Maklumat pemandu (tidak boleh diubah)" : "Maklumat pelawat (tidak boleh diubah)";
-    var dl = $("d-dl");
-    dl.textContent = "";
+    if (status !== "waiting") {
+      if (c) rows.push(["Pengawal", rec.cr336_namapengawalbertugas]);
+      rows.push(["No pas", rec.cr336_nopass]);
+    }
+    if (exitAt) rows.push(["Keluar", fmtMyt(exitAt, false)]);
+    $("d-info-h").textContent = c ? "Maklumat pemandu" : "Maklumat pelawat";
+    $("d-st").className = "st " + status;
+    $("d-st").textContent = STATUS[status] || "";
+    var kv = $("d-kv");
+    kv.textContent = "";
     rows.forEach(function (p) {
       if (!c && (p[0] === "Lain-lain" || p[0] === "Butiran") && !str(p[1])) return;
-      dl.appendChild(mk("dt", "", p[0]));
-      dl.appendChild(mk("dd", "", str(p[1]) || "—"));
+      var tr = mk("tr");
+      tr.appendChild(mk("th", "", p[0]));
+      tr.appendChild(mk("td", "", str(p[1]) || "—"));
+      kv.appendChild(tr);
     });
     $("d-sig-l").textContent = c ? "Tandatangan pemandu" : "Tandatangan pelawat";
     var sv = $("d-sig"), sig = c ? rec.cr336_driversignature : rec.cr336_signature;
@@ -684,16 +1138,24 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
       sv.textContent = "Tiada tandatangan";
     }
     $("d-info").hidden = false;
-    $("f-guard").hidden = false;
-    if (c) sizePad();
+    $("f-guard").hidden = !(editable && status === "waiting");
+    $("d-exitbox").hidden = !(editable && status === "inside");
+    $("d-ro").hidden = editable || status === "out";
+    busy($("d-exit"), !!state.pending[state.detail.id]);
+    if (c && !$("f-guard").hidden) sizePad();
   }
+
+  $("d-exit").addEventListener("click", function () {
+    var d = state.detail;
+    if (d) doExit(d.kind, d, this);
+  });
 
   /* ---------- guard section ---------- */
   function resetGuardForm(kind) {
     var c = kind === "contractor";
     var only = $("f-guard").querySelectorAll("[data-only]");
     for (var i = 0; i < only.length; i++) only[i].hidden = !c;
-    $("g-h").hidden = !c;
+    $("g-h").textContent = c ? "Bahagian Pengawal Keselamatan" : "Bahagian Pengawal";
     $("g-pass-l").textContent = c ? "No pelawat (pas)" : "No pas";
     $("g-pass").placeholder = c ? "cth. 12" : "cth. 07";
     $("g-name").value = state.name;
@@ -701,6 +1163,8 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     $("g-pass").value = "";
     $("g-err").hidden = true;
     busy($("g-go"), false);
+    $("g-more").disabled = false;
+    closeMenu();
     clearPad();
   }
 
@@ -710,11 +1174,15 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     $("g-err").hidden = false;
   }
 
-  function submitGuard() {
+  var lastExitNow = false;
+  function submitGuard(exitNow) {
     var d = state.detail, btn = $("g-go");
     if (!d || btn.disabled) return;
+    closeMenu();
+    lastExitNow = !!exitNow;
     var c = d.kind === "contractor";
     var body = { kind: d.kind, id: d.id, gate: state.gate, pass: str($("g-pass").value) };
+    if (exitNow) body.exitNow = true;
     if (c) {
       body.guardName = str($("g-name").value);
       if (!body.guardName) return guardError("Nama pengawal diperlukan.", false);
@@ -730,19 +1198,49 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     }
     $("g-err").hidden = true;
     busy(btn, true);
+    $("g-more").disabled = true;
     call("guard", "POST", body).then(function (r) {
       busy(btn, false);
+      $("g-more").disabled = false;
       if (r.handled || state.detail !== d || state.view !== "detail") return;
       if (r.ok) {
+        state.listSeq++;
         backHome("", true);
+        if (exitNow && typeof r.data.at === "string") {
+          toast((d.title || "Rekod") + " disimpan.");
+          return startUndo(d.kind, d, r.data.at);
+        }
         return toast((d.title || "Rekod") + " disimpan.");
       }
       if (r.status === 409 || r.status === 404) return backHome(r.error, true);
       guardError(r.error, true);
     });
   }
-  $("f-guard").addEventListener("submit", function (e) { e.preventDefault(); submitGuard(); });
-  $("g-retry").addEventListener("click", submitGuard);
+  $("f-guard").addEventListener("submit", function (e) { e.preventDefault(); submitGuard(false); });
+  $("g-retry").addEventListener("click", function () { submitGuard(lastExitNow); });
+  $("g-go-exit").addEventListener("click", function () { submitGuard(true); });
+
+  /* ---------- the … menu beside Hantar ---------- */
+  function openMenu() {
+    $("g-menu").hidden = false;
+    $("g-more").setAttribute("aria-expanded", "true");
+    $("g-go-exit").focus();
+  }
+  function closeMenu() {
+    if ($("g-menu").hidden) return;
+    $("g-menu").hidden = true;
+    $("g-more").setAttribute("aria-expanded", "false");
+  }
+  $("g-more").addEventListener("click", function (e) {
+    e.stopPropagation();
+    if ($("g-menu").hidden) openMenu(); else closeMenu();
+  });
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest(".split")) closeMenu();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !$("g-menu").hidden) { closeMenu(); $("g-more").focus(); }
+  });
 
   /* ---------- signature pad ---------- */
   var cv = $("g-sig"), ctx = cv.getContext("2d"), ink = false, drawing = false, last = null;
@@ -793,7 +1291,7 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
   cv.addEventListener("pointercancel", stopDraw);
   $("g-clear").addEventListener("click", clearPad);
   window.addEventListener("resize", function () {
-    if (state.view === "detail" && state.detail && state.detail.kind === "contractor" && !ink) sizePad();
+    if (state.view === "detail" && state.detail && state.detail.kind === "contractor" && !ink && !$("f-guard").hidden) sizePad();
   });
   // Scale down to at most 600 px wide before export, keeping the aspect ratio.
   function exportPad() {
