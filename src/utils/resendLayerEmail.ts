@@ -52,7 +52,7 @@ const CC_LAYER = 2;
 export function submitterCopyAddress(record: PortalRecord): string | null {
   const layer = currentLayer(record);
   if (!layer || layer.step.layerNumber !== CC_LAYER) return null;
-  const [address] = parseValidEmailList(record.submitter);
+  const [address] = parseValidEmailList(record.submitterEmail);
   return address ?? null;
 }
 
