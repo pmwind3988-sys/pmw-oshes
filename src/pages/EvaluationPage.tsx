@@ -28,7 +28,7 @@ import DOMPurify from "dompurify";
 import EvaluationSummary from "../components/builder/EvaluationSummary";
 import { loginRequest } from "../auth/msalConfig";
 import { acquireAccessTokenSilentOrRedirect, fetchWithAuthRecovery } from "../utils/authRecovery";
-import type { PdfFormData } from "../utils/FormPdfDocument";
+import type { PdfFormData } from "../utils/pdfTypes";
 import { rowsToHtml, getDynamicMatrixFields } from "../utils/matrixData";
 import { SignatureCapture } from "../utils/signatureCapture";
 import { getSelectedCompany } from "../utils/companySelection";

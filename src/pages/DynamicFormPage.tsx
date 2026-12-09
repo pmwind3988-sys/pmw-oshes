@@ -42,7 +42,7 @@ import { formStateFor, type PublicStateKind, type StateButton } from "./publicSt
 import { radius } from "../theme/surfaces";
 import { alpha, useTheme } from "@mui/material/styles";
 import Logo from "../components/Logo";
-import type { PdfFormData } from "../utils/FormPdfDocument";
+import type { PdfFormData } from "../utils/pdfTypes";
 import { getPdpaRetentionUntil, PDPA_CONSENT_LABEL, PDPA_NOTICE_VERSION, PDPA_SUMMARY } from "../utils/pdpa";
 import { PREFILLED_QR_PARAM, cloneAndApplyPrefilledQr, decodePrefilledQrPayload, type PrefilledQrPayload } from "../utils/prefilledQr";
 import { findLocationField } from "../utils/formFieldHints";

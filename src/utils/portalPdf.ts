@@ -1,7 +1,7 @@
 import { COMPANY } from "../config/company";
 import type { LayerStatus, PortalRecord, SharePointClient, SurveyJson } from "../types";
-import type { PdfFormData, PdfLayerResult } from "./FormPdfDocument";
-import { DEFAULT_PDF_STYLE, pdfDocumentFor, preparePdfStyle, type PdfStyle } from "./pdfStyle";
+import type { PdfFormData, PdfLayerResult } from "./pdfTypes";
+import { loadPdfDocument, preparePdf } from "./pdfStyle";
 import { PDF_LAYER_AWAITING, PDF_LAYER_NOT_REACHED } from "./pdfLayerProgress";
 import { layerStatusLabel, normalizeLayerStatus } from "./statusConstants";
 import { collectRecordAttachments, type RecordAttachment } from "./fileAttachments";
@@ -147,15 +147,14 @@ export async function downloadRecordPdf(
   record: PortalRecord,
   surveyJson: SurveyJson | null,
   spClient?: SharePointClient,
-  style: PdfStyle = DEFAULT_PDF_STYLE,
   deliver: PdfDelivery = savePdfBlob,
 ): Promise<void> {
   const { pdf } = await import("@react-pdf/renderer");
-  const FormPdfDocument = await pdfDocumentFor(style);
+  const FormPdfDocument = await loadPdfDocument();
   const { createElement } = await import("react");
 
   const data = recordPdfData(record, surveyJson);
-  await preparePdfStyle(data, style);
+  await preparePdf(data);
 
   if (spClient) {
     try {
@@ -199,17 +198,16 @@ export async function downloadRecordPdfWithAttachments(
   record: PortalRecord,
   surveyJson: SurveyJson | null,
   spClient: SharePointClient,
-  style: PdfStyle = DEFAULT_PDF_STYLE,
   deliver: PdfDelivery = savePdfBlob,
 ): Promise<AttachmentDownloadSummary> {
   const { pdf } = await import("@react-pdf/renderer");
-  const FormPdfDocument = await pdfDocumentFor(style);
+  const FormPdfDocument = await loadPdfDocument();
   const { createElement } = await import("react");
   const { hydratePdfImages } = await import("./generateFormPdf");
 
   const token = await spClient.acquireToken();
   const data: PdfFormData = { ...recordPdfData(record, surveyJson), attachmentsAppended: true };
-  await preparePdfStyle(data, style);
+  await preparePdf(data);
   const attachments = collectRecordAttachments(data.surveyJson, data.responseData);
   const { applyFactoryAddress } = await import("./factoryAddresses");
   await applyFactoryAddress(token, data, record.listTitle);
@@ -297,7 +295,6 @@ export async function regenerateRecordPdf(
   record: PortalRecord,
   surveyJson: SurveyJson | null,
   spClient: SharePointClient,
-  style: PdfStyle = DEFAULT_PDF_STYLE,
   deliver: PdfDelivery = savePdfBlob,
 ): Promise<string> {
   const itemId = Number(record.itemId);
@@ -311,6 +308,5 @@ export async function regenerateRecordPdf(
   return generateAndStorePdf(token, record.listTitle, itemId, recordPdfData(record, surveyJson), {
     ...(record.submission.pdfUrl ? { replaceExistingPdfUrl: record.submission.pdfUrl } : {}),
     onGeneratedBlob: (blob) => deliver(blob, `${record.reference}.pdf`),
-    style,
   });
 }

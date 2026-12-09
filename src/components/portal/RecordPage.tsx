@@ -8,7 +8,6 @@ import {
   Link,
   ListItemIcon,
   ListItemText,
-  ListSubheader,
   Menu,
   MenuItem,
   Stack,
@@ -51,7 +50,6 @@ import {
 } from "../../utils/recordDisplay";
 import { recordKey } from "../../utils/portalRecords";
 import { formatDisplayDayMonthTime } from "../../utils/displayDateTime";
-import { DEFAULT_PDF_STYLE, PDF_STYLE_LABELS, type PdfStyle } from "../../utils/pdfStyle";
 import { explainStaleChunk, warmPdfModules } from "../../utils/staleChunk";
 import { radius } from "../../theme/surfaces";
 import { SUN, TINTS } from "../../theme/simple";
@@ -186,8 +184,6 @@ function RecordView({ record }: { record: PortalRecord }) {
   const [activity, setActivity] = useState<"all" | "notes" | "history">("all");
   /** Answer sections the reader has folded away. Every section starts open. */
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  /** Every PDF is drawn in the classic layout unless an administrator picks the new one here. */
-  const [pdfStyle, setPdfStyle] = useState<PdfStyle>(DEFAULT_PDF_STYLE);
 
   const email = normalizeEmail(userEmail);
   const readOnly = access.readOnly;
@@ -312,14 +308,12 @@ function RecordView({ record }: { record: PortalRecord }) {
   // Administrators only: it fetches every attached file, which can be large,
   // and the plain download already links each one.
   const canDownloadWithAttachments = access.isAdmin && Boolean(spClient);
-  const canChooseStyle = access.isAdmin;
-  const styleFor: PdfStyle = canChooseStyle ? pdfStyle : DEFAULT_PDF_STYLE;
 
   const handlePdf = async () => {
     if (pdfBusy) return;
     setPdfBusy("download");
     try {
-      await downloadRecordPdf(record, formSurveyJson, spClient, styleFor, showPdf);
+      await downloadRecordPdf(record, formSurveyJson, spClient, showPdf);
     } catch (error) {
       const shown = explainStaleChunk(error);
       toast(shown instanceof Error ? shown.message : "Could not generate the PDF.");
@@ -332,7 +326,7 @@ function RecordView({ record }: { record: PortalRecord }) {
     if (pdfBusy || !spClient) return;
     setPdfBusy("attachments");
     try {
-      toast(attachmentDownloadMessage(await downloadRecordPdfWithAttachments(record, formSurveyJson, spClient, styleFor, showPdf)));
+      toast(attachmentDownloadMessage(await downloadRecordPdfWithAttachments(record, formSurveyJson, spClient, showPdf)));
     } catch (error) {
       const shown = explainStaleChunk(error);
       toast(shown instanceof Error ? shown.message : "Could not build the PDF with attachments.");
@@ -345,7 +339,7 @@ function RecordView({ record }: { record: PortalRecord }) {
     if (pdfBusy) return;
     setPdfBusy("regenerate");
     try {
-      const result = await regenerateSubmissionPdf(actor, record, formSurveyJson, styleFor, showPdf);
+      const result = await regenerateSubmissionPdf(actor, record, formSurveyJson, showPdf);
       applyPatch(record, result.fields);
       appendAudit(result.audit);
       toast(result.toast);
@@ -463,11 +457,9 @@ function RecordView({ record }: { record: PortalRecord }) {
               <Button onClick={() => void handlePdf()} disabled={Boolean(pdfBusy)} sx={{ ...NEUTRAL_BUTTON_SX }}>
                 {pdfBusy === "download" || pdfBusy === "attachments"
                   ? "Preparing…"
-                  : styleFor === "soft"
-                    ? "View PDF · new design"
-                    : "View PDF"}
+                  : "View PDF"}
               </Button>
-              {(canRegenerate || canDownloadWithAttachments || canChooseStyle) && (
+              {(canRegenerate || canDownloadWithAttachments) && (
                 <Button
                   aria-label="Other PDF actions"
                   aria-haspopup="menu"
@@ -894,25 +886,6 @@ function RecordView({ record }: { record: PortalRecord }) {
             />
           </MenuItem>
         )}
-        {canChooseStyle && [
-          <Divider key="style-divider" />,
-          <ListSubheader key="style-heading" sx={{ fontSize: 12, fontWeight: 700, lineHeight: "32px", bgcolor: "transparent" }}>
-            PDF design
-          </ListSubheader>,
-          ...(["classic", "soft"] as const).map((style) => (
-            <MenuItem key={style} selected={pdfStyle === style} onClick={() => setPdfStyle(style)} role="menuitemradio" aria-checked={pdfStyle === style}>
-              <ListItemIcon sx={{ minWidth: 28 }}>{pdfStyle === style ? <CheckIcon fontSize="small" /> : null}</ListItemIcon>
-              <ListItemText
-                primary={style === DEFAULT_PDF_STYLE ? `${PDF_STYLE_LABELS[style].title} (default)` : PDF_STYLE_LABELS[style].title}
-                secondary={PDF_STYLE_LABELS[style].detail}
-                slotProps={{
-                  primary: { sx: { fontSize: 13.5, fontWeight: 700 } },
-                  secondary: { sx: { fontSize: 11.5, whiteSpace: "normal" } },
-                }}
-              />
-            </MenuItem>
-          )),
-        ]}
       </Menu>
 
       <Menu

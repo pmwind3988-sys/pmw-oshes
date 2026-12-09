@@ -60,7 +60,7 @@ export function warmPdfModules(): void {
       Promise.allSettled([
         import("@react-pdf/renderer"),
         import("./generateFormPdf"),
-        import("./pdfStyle").then(({ pdfDocumentFor, DEFAULT_PDF_STYLE }) => pdfDocumentFor(DEFAULT_PDF_STYLE)),
+        import("./pdfStyle").then(({ loadPdfDocument }) => loadPdfDocument()),
       ]).then(() => resolve());
     };
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })
