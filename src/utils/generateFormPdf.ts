@@ -263,6 +263,9 @@ export async function generateAndStorePdf(
   }
 
   await hydratePdfImages(token, data);
+  // The letterhead carries the address of the factory this submission is for.
+  const { applyFactoryAddress } = await import("./factoryAddresses");
+  await applyFactoryAddress(token, data);
   // The default design unless an administrator picked the other one for this rebuild.
   const style = options.style ?? DEFAULT_PDF_STYLE;
   await preparePdfStyle(data, style);

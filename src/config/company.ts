@@ -20,7 +20,7 @@ function env(name: keyof ImportMetaEnv, fallback = ""): string {
 }
 
 /** Addresses are configured on one line; `|` or a newline starts the next. */
-function addressLines(value: string): string[] {
+export function addressLines(value: string): string[] {
   return value
     .split(/\r?\n|\|/)
     .map((line) => line.trim())

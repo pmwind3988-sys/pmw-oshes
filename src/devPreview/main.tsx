@@ -15,7 +15,8 @@ import AuditScreen from "../pages/portal/AuditScreen";
 import SmokingTotalsDashboard from "../components/smoking/SmokingTotalsDashboard";
 import SmokingLogScreen from "../pages/portal/SmokingLogScreen";
 import SmokingScanPage from "../pages/SmokingScanPage";
-import type { PortalScreen } from "../types";
+import type { PortalScreen, SharePointClient } from "../types";
+import type { ManageView } from "../types/portal";
 import { DEFAULT_PORTAL_PREFS, type PortalPrefs } from "../utils/portalPrefs";
 import { NOW, fixtureContext } from "./fixtures";
 import { sampleBreaks } from "./smokingFixtures";
@@ -58,6 +59,8 @@ const param = (name: string, fallback: string) => new URLSearchParams(location.s
 function Harness() {
   const [screen, setScreen] = useState<ScreenKey>(() => param("screen", "home") as ScreenKey);
   const [contrast, setContrast] = useState(() => param("contrast", "paper"));
+  // Manage's sub-pages (Permit validity, CC submitter, Factory addresses…); `?manage=` opens one.
+  const [manageView, setManageView] = useState<ManageView>(() => param("manage", "overview") as ManageView);
   // The record detail is half the portal's design and none of it was reachable
   // here, so the drawer opens against fixtures like everything else. Its actions
   // write through a fixture client that does nothing, which is the point: this
@@ -73,6 +76,10 @@ function Harness() {
 
   const value = fixtureContext("admin", {
     screen: portalScreenOf(screen),
+    manageView,
+    setManageView,
+    // Pages that read a SharePoint list see an empty one; nothing is ever saved.
+    spClient: { acquireToken: async () => "", queryList: async () => [] } as unknown as SharePointClient,
     focusForm: null,
     prefs,
     setPrefs,
