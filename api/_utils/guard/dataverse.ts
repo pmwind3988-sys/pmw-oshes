@@ -81,3 +81,20 @@ export function createDataverseClient(opts: {
     },
   };
 }
+
+/**
+ * What can be logged about a failure without leaking record data: the step,
+ * the upstream HTTP status and a Dataverse/Entra error code. Free text from
+ * the response body is never returned.
+ */
+export function failureInfo(err: unknown): { step: string; upstream?: number; code?: string } {
+  if (!(err instanceof Error)) return { step: "unknown" };
+  const m = err.message.match(/^Dataverse (token acquisition failed|GET|PATCH|FetchXML):? (\d{3})\b(.*)$/s);
+  if (!m) return { step: err.name || "Error" };
+  const step = m[1] === "token acquisition failed" ? "token" : m[1];
+  const rest = m[3];
+  const code =
+    rest.match(/\bAADSTS\d+\b/)?.[0] ??
+    rest.match(/"code"\s*:\s*"(0x[0-9a-fA-F]{8}|[A-Za-z][\w.]{0,60})"/)?.[1];
+  return { step, upstream: Number(m[2]), ...(code ? { code } : {}) };
+}
