@@ -4,6 +4,7 @@
  */
 import { TOOLBOX_FORM_TITLE, TOOLBOX_PATH } from "../utils/toolbox/config";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import { warmPdfModules } from "../utils/staleChunk";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useMsal, useIsAuthenticated } from "@azure/msal-react";
@@ -671,6 +672,8 @@ const SuccessScreen = ({ formTitle, referenceNo, onReset, t, isTestRun, testEmai
 
 
 export default function DynamicFormPage() {
+  // The PDF is drawn after submit; load its code now so a deploy meanwhile cannot skip it.
+  useEffect(() => { warmPdfModules(); }, []);
   const { formId } = useParams<{ formId: string }>();
   const [searchParams] = useSearchParams();
   const pinVersion = searchParams.get("version");

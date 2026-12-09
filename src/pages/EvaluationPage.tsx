@@ -3,6 +3,7 @@
  * Route: /eval/:token (public) or /eval/:formSlug/:responseId/:layerNumber (365)
  */
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { warmPdfModules } from "../utils/staleChunk";
 import { useParams } from "react-router-dom";
 import { useMsal, useIsAuthenticated } from "@azure/msal-react";
 import { InteractionStatus } from "@azure/msal-browser";
@@ -402,6 +403,8 @@ function todayLabel(): string {
 
 // ── Component ──
 export default function EvaluationPage() {
+  // The PDF is redrawn after a decision; load its code now so a deploy meanwhile cannot skip it.
+  useEffect(() => { warmPdfModules(); }, []);
   const { token: routeToken, formSlug, responseId, layerNumber } = useParams<{
     token: string;
     formSlug: string;
