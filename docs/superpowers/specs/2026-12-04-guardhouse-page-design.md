@@ -397,6 +397,11 @@ be added as an application user.
   section and that exit time are written together (`exitAt: "YYYY-MM-DDTHH:mm"`).
   Refused if before the minute the record was created or more than a minute in
   the future. No Batal bar for a chosen time; the confirmation names the time.
+- **Guard section on the record page (added 2026-12-09):** once the guard
+  section is filled (Masih di dalam or Sudah keluar), the record page shows it
+  read-only beside the arrival details: contractor — guard name, Safety Helmet /
+  Safety Shoe / Long Pants (Ya/Tidak), pass number, exit time and the guard's
+  signature; visitor — pass number and exit time.
 - **12-hour times (added 2026-12-09):** the guard page and the supervisor
   records screen and exports show times as `h:mm AM/PM`.
 - This widens what the shared guard password can see (all records of a gate,

@@ -121,6 +121,7 @@ table.kv{border-collapse:collapse;width:100%}
 .menu{position:absolute;left:0;bottom:calc(100% + 4px);background:#FFFFFF;border:1px solid #A7ADB6;box-shadow:0 2px 8px rgba(0,0,0,.2);min-width:100%;z-index:10;padding:3px 0}
 .menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 12px;white-space:nowrap;cursor:pointer}
 .menu button:hover,.menu button:focus{background:#EEF2F8}
+.dgrid > div{display:flex;flex-direction:column;gap:14px;min-width:0}
 .exitrow{border:1px solid #C9DAF8;background:#F6FAFD;padding:8px 10px}
 .loading{color:#586174;padding:10px 0}
 
@@ -317,6 +318,15 @@ table.kv{border-collapse:collapse;width:100%}
               </span>
             </div>
           </form>
+
+          <section class="box" id="d-guard" hidden>
+            <h2 id="d-guard-h">Bahagian Pengawal Keselamatan</h2>
+            <table class="kv"><tbody id="d-guard-kv"></tbody></table>
+            <div id="d-gsig-wrap">
+              <p class="hint" style="margin-top:10px">Tandatangan pengawal</p>
+              <div class="sigview" id="d-gsig"></div>
+            </div>
+          </section>
 
           <section class="box" id="d-exitbox" hidden>
             <h2>Masih di dalam</h2>
@@ -1064,6 +1074,7 @@ table.kv{border-collapse:collapse;width:100%}
     $("d-info").hidden = true;
     $("f-guard").hidden = true;
     $("d-exitbox").hidden = true;
+    $("d-guard").hidden = true;
     $("d-ro").hidden = true;
     $("d-loaderr").hidden = true;
     $("d-loading").hidden = false;
@@ -1129,11 +1140,7 @@ table.kv{border-collapse:collapse;width:100%}
       ["Butiran", rec.cr336_purposeofvisit],
       ["Masuk", fmtMyt(rec.cr336_timein || rec.createdon, false)]
     ];
-    if (status !== "waiting") {
-      if (c) rows.push(["Pengawal", rec.cr336_namapengawalbertugas]);
-      rows.push(["No pas", rec.cr336_nopass]);
-    }
-    if (exitAt) rows.push(["Keluar", fmtMyt(exitAt, false)]);
+    renderGuardSection(c, rec, status, exitAt);
     $("d-info-h").textContent = c ? "Maklumat pemandu" : "Maklumat pelawat";
     $("d-st").className = "st " + status;
     $("d-st").textContent = STATUS[status] || "";
@@ -1147,22 +1154,54 @@ table.kv{border-collapse:collapse;width:100%}
       kv.appendChild(tr);
     });
     $("d-sig-l").textContent = c ? "Tandatangan pemandu" : "Tandatangan pelawat";
-    var sv = $("d-sig"), sig = c ? rec.cr336_driversignature : rec.cr336_signature;
-    sv.textContent = "";
-    if (typeof sig === "string" && sig.indexOf(PNG) === 0) {
-      var img = new Image();
-      img.alt = $("d-sig-l").textContent;
-      img.src = sig;
-      sv.appendChild(img);
-    } else {
-      sv.textContent = "Tiada tandatangan";
-    }
+    showSignature($("d-sig"), c ? rec.cr336_driversignature : rec.cr336_signature, $("d-sig-l").textContent);
     $("d-info").hidden = false;
     $("f-guard").hidden = !(editable && status === "waiting");
     $("d-exitbox").hidden = !(editable && status === "inside");
     $("d-ro").hidden = editable || status === "out";
     busy($("d-exit"), !!state.pending[state.detail.id]);
     if (c && !$("f-guard").hidden) sizePad();
+  }
+
+  function showSignature(box, sig, alt) {
+    box.textContent = "";
+    if (typeof sig === "string" && sig.indexOf(PNG) === 0) {
+      var img = new Image();
+      img.alt = alt;
+      img.src = sig;
+      box.appendChild(img);
+    } else {
+      box.textContent = "Tiada tandatangan";
+    }
+  }
+
+  // What the guard filled in, read-only, once the guard section is done.
+  function renderGuardSection(c, rec, status, exitAt) {
+    if (status === "waiting") return;
+    function yes(v) { return v === true ? "Ya" : "Tidak"; }
+    var rows = c ? [
+      ["Pengawal", rec.cr336_namapengawalbertugas],
+      ["Safety Helmet", yes(rec.cr336_safetyhelmet)],
+      ["Safety Shoe", yes(rec.cr336_safetyshoe)],
+      ["Long Pants", yes(rec.cr336_longpants)],
+      ["No pelawat (pas)", rec.cr336_nopass],
+      ["Keluar", exitAt ? fmtMyt(exitAt, false) : "Masih di dalam"]
+    ] : [
+      ["No pas", rec.cr336_nopass],
+      ["Keluar", exitAt ? fmtMyt(exitAt, false) : "Masih di dalam"]
+    ];
+    $("d-guard-h").textContent = c ? "Bahagian Pengawal Keselamatan" : "Bahagian Pengawal";
+    var kv = $("d-guard-kv");
+    kv.textContent = "";
+    rows.forEach(function (p) {
+      var tr = mk("tr");
+      tr.appendChild(mk("th", "", p[0]));
+      tr.appendChild(mk("td", "", str(p[1]) || "—"));
+      kv.appendChild(tr);
+    });
+    $("d-gsig-wrap").hidden = !c;
+    if (c) showSignature($("d-gsig"), rec.cr336_guardsign, "Tandatangan pengawal");
+    $("d-guard").hidden = false;
   }
 
   $("d-exit").addEventListener("click", function () {

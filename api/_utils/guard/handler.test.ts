@@ -436,6 +436,15 @@ describe("dataverse guard store", () => {
     expect(path).not.toMatch(/signature|contactnumber|email52ed/);
   });
 
+  it("loads the guard's own answers with a contractor record, for the read-only guard section", async () => {
+    const { client, get } = fakeClient([]);
+    await createDataverseGuardStore(client).get("contractor", ID);
+    const path = (get.mock.calls[0] as unknown as [string])[0];
+    for (const col of ["cr336_namapengawalbertugas", "cr336_safetyhelmet", "cr336_safetyshoe", "cr336_longpants", "cr336_guardsign", "cr336_nopass", "cr336_masakeluarkenderaan"]) {
+      expect(path).toContain(col);
+    }
+  });
+
   it("returns null for a record Dataverse does not have", async () => {
     const client = {
       get: vi.fn(async () => {
