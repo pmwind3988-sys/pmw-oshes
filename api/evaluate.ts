@@ -587,7 +587,8 @@ async function handleGet(req: ApiRequest, res: ApiResponse) {
         // Future layers (n > foundLayerNumber) — HIDDEN
       }
 
-      // Include evaluation data for previous layers only
+      // Evaluation data for previous layers, plus this link's own layer so a
+      // completed layer can show its answers, locked, under the success notice.
       const rawEvalData = allFields.EvaluationData as string | undefined;
       if (rawEvalData) {
         try {
@@ -595,7 +596,7 @@ async function handleGet(req: ApiRequest, res: ApiResponse) {
           const visibleEval: Record<string, unknown> = {};
           for (const layer of activeLayers) {
             const n = layer.layerNumber as number;
-            if (n < foundLayerNumber && allEval[String(n)]) {
+            if (n <= foundLayerNumber && allEval[String(n)]) {
               visibleEval[String(n)] = allEval[String(n)];
             }
           }
