@@ -457,6 +457,27 @@ export default function EvaluationPage() {
   const placeholderForm = useMemo(() => parseForm(null), []);
   const evalRuntime = useNativeForm(evalForm ?? placeholderForm);
 
+  // A layer already completed shows what its evaluator entered, locked, under
+  // the success notice. Its answers live in EvaluationData[layer].fields.
+  const savedLayerAnswers = useMemo<Record<string, unknown>>(() => {
+    const raw = responseData?.EvaluationData;
+    const layerNo = currentLayer?.layerNumber;
+    if (typeof raw !== "string" || !raw.trim() || !layerNo) return {};
+    try {
+      const all = JSON.parse(raw) as Record<string, EvaluationDataEntry | undefined>;
+      const fields = all[String(layerNo)]?.fields;
+      return fields && typeof fields === "object" ? fields : {};
+    } catch {
+      return {};
+    }
+  }, [responseData, currentLayer]);
+  const lockedForm = useMemo(
+    () => (evalForm && Object.keys(savedLayerAnswers).length > 0 ? { ...evalForm } : null),
+    [evalForm, savedLayerAnswers],
+  );
+  const lockedRuntime = useNativeForm(lockedForm ?? placeholderForm, savedLayerAnswers, { readOnly: true });
+  const [completedOverlayShown, setCompletedOverlayShown] = useState(true);
+
   // Permit To Work, layer 1: "PTW VALID TILL" opens holding arrival + No of
   // Days from the submission. Filled once, and only while blank, so whatever
   // the reviewer types or clears afterwards stands.
@@ -1318,7 +1339,8 @@ export default function EvaluationPage() {
           <section style={{ background: COLORS.tile, borderRadius: 24, padding: 22, display: "flex", flexDirection: "column", gap: 18 }}>
             <h2 style={sectionHeading}>{isEvaluation ? "Your evaluation" : "Your decision"}</h2>
 
-            {isLayerAlreadyComplete ? (
+            {isLayerAlreadyComplete ? (() => {
+              const notice = (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 14 }}>
                 <div
                   style={{
@@ -1352,7 +1374,73 @@ export default function EvaluationPage() {
                   </div>
                 )}
               </div>
-            ) : (
+              );
+              if (!(isEvaluation && lockedForm)) return notice;
+              // The evaluator's answers, locked, with the notice laid over them.
+              // Tapping the notice hides it; the chip brings it back.
+              return (
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  {!completedOverlayShown && (
+                    <button
+                      type="button"
+                      onClick={() => setCompletedOverlayShown(true)}
+                      style={{
+                        alignSelf: "flex-start",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        border: "none",
+                        cursor: "pointer",
+                        borderRadius: 999,
+                        padding: "8px 14px",
+                        fontSize: 14,
+                        fontWeight: 600,
+                        background: STATE_TONES[layerStateTone].bg,
+                        color: STATE_TONES[layerStateTone].fg,
+                      }}
+                    >
+                      <LockIcon size={16} /> Completed — locked. Show status
+                    </button>
+                  )}
+                  <div style={{ position: "relative", minHeight: completedOverlayShown ? 360 : undefined }}>
+                    <div aria-hidden={completedOverlayShown || undefined}>
+                      <NativeFormView runtime={lockedRuntime} />
+                    </div>
+                    {completedOverlayShown && (
+                      <button
+                        type="button"
+                        onClick={() => setCompletedOverlayShown(false)}
+                        aria-label="Hide the completion notice to see the locked answers"
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          border: "none",
+                          borderRadius: 18,
+                          cursor: "pointer",
+                          padding: 18,
+                          background: "rgba(255, 255, 255, 0.82)",
+                          backdropFilter: "blur(3px)",
+                          WebkitBackdropFilter: "blur(3px)",
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "stretch",
+                          justifyContent: "flex-start",
+                          font: "inherit",
+                          color: "inherit",
+                        }}
+                      >
+                        <div style={{ position: "sticky", top: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+                          {notice}
+                          <div style={{ fontSize: 14, fontWeight: 600, color: COLORS.textSecond, textAlign: "center" }}>
+                            Tap to see the answers (locked)
+                          </div>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })() : (
               <>
                 {isEvaluation && (
                   evalForm ? (
