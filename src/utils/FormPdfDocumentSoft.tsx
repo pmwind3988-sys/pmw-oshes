@@ -116,6 +116,8 @@ const S = StyleSheet.create({
   question: { width: "34%", fontSize: 8, color: T.muted, paddingRight: 12, lineHeight: 1.35 },
   answer: { width: "66%", flexGrow: 1, flexShrink: 1 },
   answerText: { fontSize: 8.5, color: T.ink, lineHeight: 1.35 },
+  // A caption under an answer: the picked location's address.
+  answerNote: { fontSize: 7.5, color: T.muted, lineHeight: 1.35, marginTop: 2 },
   answerShort: { fontWeight: "bold" },
   noAnswer: { fontSize: 8, color: T.muted, fontStyle: "italic" },
   pillWrap: { flexDirection: "row", flexWrap: "wrap" },
@@ -895,7 +897,7 @@ function RunningHeader({ title, reference }: { title: string; reference: string 
 
 // ── Main document ─────────────────────────────────────────────────────────
 
-export default function FormPdfDocumentSoft({ surveyJson, responseData, meta, layerResults, isoStandards, logoUrl, pdfConfig, documentHeader, company, attachmentsAppended, qrDataUrl }: PdfFormData) {
+export default function FormPdfDocumentSoft({ surveyJson, responseData, meta, layerResults, isoStandards, logoUrl, pdfConfig, documentHeader, company, attachmentsAppended, qrDataUrl, locationNote }: PdfFormData) {
   const formSections = buildFormSubmissionSections(surveyJson, responseData, {
     fallbackSectionTitle: "Main Page",
     includeUnansweredFields: true,
@@ -1062,6 +1064,9 @@ export default function FormPdfDocumentSoft({ surveyJson, responseData, meta, la
                         attachmentTotal: appended.length,
                       }}
                     />
+                    {locationNote?.field === field.key && !isBlankField(field) && (
+                      <Text style={S.answerNote}>{locationNote.lines.join("\n")}</Text>
+                    )}
                   </View>
                 </View>
               );

@@ -460,3 +460,22 @@ describe("sign-off", () => {
     expect(text).toContain("REVISION DATE 14 JUN 2026");
   });
 });
+
+describe("the location's address under the Location answer", () => {
+  it("prints the picked location's address as a caption under that answer", async () => {
+    const text = flatText(await renderPdf(baseData({
+      locationNote: { field: "Location", lines: ["Lot 9, Jalan Kilang Dua,", "30000 Ipoh"] },
+    })));
+    expect(text).toContain("BAY 3");
+    expect(text).toContain("LOT 9, JALAN KILANG DUA,");
+    expect(text).toContain("30000 IPOH");
+    expect(text.indexOf("LOT 9, JALAN KILANG DUA,")).toBeGreaterThan(text.indexOf("BAY 3"));
+  });
+
+  it("prints no caption under any other question", async () => {
+    const text = flatText(await renderPdf(baseData({
+      locationNote: { field: "SomeOtherQuestion", lines: ["Lot 9, Jalan Kilang Dua,"] },
+    })));
+    expect(text).not.toContain("LOT 9, JALAN KILANG DUA,");
+  });
+});

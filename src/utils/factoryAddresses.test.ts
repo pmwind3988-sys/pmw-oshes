@@ -108,6 +108,18 @@ describe("applyFactoryAddress", () => {
     const data = ptwData({ company: "PMW Industries", Location: "f2" });
     await applyFactoryAddress("token", data as never, "Permit To Work");
     expect(data.company?.addressLines).toEqual(["Lot 2", "30000 Ipoh"]);
+    // And the same address as a caption under the Location answer.
+    expect((data as { locationNote?: unknown }).locationNote).toEqual({ field: "Location", lines: ["Lot 2", "30000 Ipoh"] });
+    vi.doUnmock("./formBuilderSP");
+  });
+
+  it("adds no caption when the address came from the Company answer", async () => {
+    vi.resetModules();
+    mockSharePoint(null, [{ Title: "PMW Industries", Address: "Company line" }]);
+    const { applyFactoryAddress } = await import("./factoryAddresses");
+    const data = ptwData({ company: "PMW Industries", Location: "f2" });
+    await applyFactoryAddress("token", data as never, "Permit To Work");
+    expect((data as { locationNote?: unknown }).locationNote).toBeUndefined();
     vi.doUnmock("./formBuilderSP");
   });
 
