@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CompanyProfile } from "../config/company";
-import { buildAddressBook, entriesFromItems, profileForFactory } from "./factoryAddresses";
+import { buildAddressBook, choiceQuestions, entriesFromItems, pickedLocation, profileForFactory } from "./factoryAddresses";
 
 const BASE: CompanyProfile = {
   name: "",
@@ -40,20 +40,95 @@ describe("factory addresses", () => {
   });
 });
 
+const PTW = {
+  pages: [{
+    elements: [
+      { type: "radiogroup", name: "company", title: "Company", choices: ["PMW Industries"] },
+      {
+        type: "panel",
+        name: "details",
+        elements: [{
+          type: "dropdown",
+          name: "Location",
+          title: "Location",
+          choices: [{ value: "f1", text: "F1" }, { value: "f2", text: "F2" }, "F3"],
+        }],
+      },
+      { type: "text", name: "Remarks", title: "Remarks" },
+    ],
+  }],
+};
+
+describe("location questions", () => {
+  it("lists only the questions with fixed choices, nested ones included, by the names the form shows", () => {
+    expect(choiceQuestions(PTW)).toEqual([
+      { name: "company", title: "Company", choices: ["PMW Industries"] },
+      { name: "Location", title: "Location", choices: ["F1", "F2", "F3"] },
+    ]);
+  });
+
+  it("reads the picked location as the form names it, whatever value it was stored as", () => {
+    expect(pickedLocation(PTW, { Location: "f2" }, "Location")).toBe("F2");
+    expect(pickedLocation(PTW, { Location: "F3" }, "Location")).toBe("F3");
+    expect(pickedLocation(PTW, { Location: "" }, "Location")).toBe("");
+    expect(pickedLocation(PTW, { Location: "f1" }, "")).toBe("");
+  });
+});
+
+/** SharePoint as the PDF sees it: the form's location question, and the address book. */
+function mockSharePoint(factoryField: string | null, addresses: Record<string, string>[] | Error) {
+  vi.doMock("./formBuilderSP", () => ({
+    spGet: async (_token: string, url: string) => {
+      if (url.includes("Master%20Form")) {
+        if (factoryField === null) throw new Error("column missing");
+        return { value: [{ FactoryField: factoryField }] };
+      }
+      if (addresses instanceof Error) throw addresses;
+      return { value: addresses };
+    },
+  }));
+}
+
+function ptwData(responseData: Record<string, unknown>) {
+  return {
+    surveyJson: PTW,
+    responseData,
+    meta: { submittedBy: "", submittedAt: "", formTitle: "Permit To Work", formVersion: "1" },
+  } as { company?: CompanyProfile; surveyJson: unknown; responseData: Record<string, unknown> };
+}
+
 describe("applyFactoryAddress", () => {
-  it("sets the PDF letterhead from the form's Company answer", async () => {
+  it("prints the address of the location picked on the permit", async () => {
     vi.resetModules();
-    vi.doMock("./formBuilderSP", () => ({
-      spGet: async () => ({ value: [{ Title: "Factory 2", Address: "Lot 2\n30000 Ipoh" }] }),
-    }));
+    mockSharePoint("Location", [
+      { Title: "F1", Address: "Lot 1\n31500 Lahat" },
+      { Title: "F2", Address: "Lot 2\n30000 Ipoh" },
+    ]);
     const { applyFactoryAddress } = await import("./factoryAddresses");
-    const data = {
-      surveyJson: { pages: [{ elements: [{ type: "radiogroup", name: "company", title: "Company", choices: ["Factory 1", "Factory 2"] }] }] },
-      responseData: { company: "Factory 2" },
-      meta: { submittedBy: "", submittedAt: "", formTitle: "Permit To Work", formVersion: "1" },
-    };
-    await applyFactoryAddress("token", data as never);
-    expect((data as { company?: CompanyProfile }).company?.addressLines).toEqual(["Lot 2", "30000 Ipoh"]);
+    const data = ptwData({ company: "PMW Industries", Location: "f2" });
+    await applyFactoryAddress("token", data as never, "Permit To Work");
+    expect(data.company?.addressLines).toEqual(["Lot 2", "30000 Ipoh"]);
+    vi.doUnmock("./formBuilderSP");
+  });
+
+  it("uses the default address for a location with none saved", async () => {
+    vi.resetModules();
+    mockSharePoint("Location", [{ Title: "F1", Address: "Lot 1" }]);
+    const { applyFactoryAddress } = await import("./factoryAddresses");
+    const { COMPANY } = await import("../config/company");
+    const data = ptwData({ company: "PMW Industries", Location: "F3" });
+    await applyFactoryAddress("token", data as never, "Permit To Work");
+    expect(data.company?.addressLines ?? COMPANY.addressLines).toEqual(COMPANY.addressLines);
+    vi.doUnmock("./formBuilderSP");
+  });
+
+  it("falls back to the Company answer on a form with no location question", async () => {
+    vi.resetModules();
+    mockSharePoint(null, [{ Title: "PMW Industries", Address: "Company line" }]);
+    const { applyFactoryAddress } = await import("./factoryAddresses");
+    const data = ptwData({ company: "PMW Industries", Location: "f2" });
+    await applyFactoryAddress("token", data as never, "Permit To Work");
+    expect(data.company?.addressLines).toEqual(["Company line"]);
     vi.doUnmock("./formBuilderSP");
   });
 
@@ -67,7 +142,7 @@ describe("applyFactoryAddress", () => {
       responseData: { company: "Factory 2" },
       meta: { submittedBy: "", submittedAt: "", formTitle: "Permit To Work", formVersion: "1" },
     };
-    await applyFactoryAddress("token", data as never);
+    await applyFactoryAddress("token", data as never, "Permit To Work");
     expect((data as { company?: CompanyProfile }).company?.addressLines).toEqual(COMPANY.addressLines);
     vi.doUnmock("./formBuilderSP");
   });

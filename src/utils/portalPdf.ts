@@ -162,7 +162,7 @@ export async function downloadRecordPdf(
       const token = await spClient.acquireToken();
       const { hydratePdfImages } = await import("./generateFormPdf");
       const { applyFactoryAddress } = await import("./factoryAddresses");
-      await applyFactoryAddress(token, data);
+      await applyFactoryAddress(token, data, record.listTitle);
       await hydratePdfImages(token, data);
     } catch {
       // Every image resolves to a placeholder the document knows how to draw.
@@ -212,7 +212,7 @@ export async function downloadRecordPdfWithAttachments(
   await preparePdfStyle(data, style);
   const attachments = collectRecordAttachments(data.surveyJson, data.responseData);
   const { applyFactoryAddress } = await import("./factoryAddresses");
-  await applyFactoryAddress(token, data);
+  await applyFactoryAddress(token, data, record.listTitle);
   try {
     await hydratePdfImages(token, data);
   } catch {
