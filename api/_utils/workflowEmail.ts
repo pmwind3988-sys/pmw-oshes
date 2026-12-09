@@ -6,6 +6,7 @@ import {
 import { logWarn } from "./logger.js";
 import { redirectTestMessage, type TestRunRedirect } from "./testRun.js";
 import { WORKFLOW_EMAIL_ICONS, type WorkflowEmailIconName } from "./workflowEmailIcons.js";
+import { isReminderLayerOpen, nextReminderDueAt, REMINDER_LAYER } from "./layerReminder.js";
 
 export type WorkflowEmailDeliveryStatus = "sent" | "failed";
 
@@ -43,6 +44,8 @@ export interface WorkflowEmailScheduleEntry {
   submittedAt?: string;
   /** CC addresses, kept so a scheduled email still copies the submitter when it goes out. */
   cc?: string[];
+  /** Set once the layer's first email has gone: later sends are daily reminders (layerReminder.ts). */
+  reminder?: boolean;
 }
 
 export type WorkflowEmailScheduleLog = Record<string, WorkflowEmailScheduleEntry>;
@@ -126,8 +129,11 @@ export interface WorkflowActionEmailParams {
    * nothing is needed from them.
    */
   submitterCopy?: boolean;
+  /** A daily repeat of a layer's email (layerReminder.ts): "Reminder" subject tag and banner. */
+  reminder?: boolean;
 }
 
+export const REMINDER_SUBJECT_TAG = "[Reminder]";
 export const RESEND_SUBJECT_TAG = "[Resent · Correction]";
 
 /** Splits a recipient field into addresses, whichever shape it arrived in. */
@@ -368,11 +374,24 @@ async function persistWorkflowEmailAttempt(
   const scheduledEntry = schedule[String(context.layer)];
   const fields: Record<string, unknown> = { WorkflowEmailLog: JSON.stringify(log) };
   if (scheduledEntry) {
-    fields.WorkflowEmailSchedule = JSON.stringify(setWorkflowEmailSchedule(schedule, {
-      ...scheduledEntry,
-      status: attempt.status,
-      updatedAt: attempt.attemptedAt,
-    }));
+    // Layer 3 gets one reminder on the permit's valid-till day: a delivered
+    // email re-queues itself, and the cron checks daily whether that day has come.
+    const rearm = attempt.status === "sent"
+      && context.layer === REMINDER_LAYER
+      && isReminderLayerOpen(item?.fields);
+    fields.WorkflowEmailSchedule = JSON.stringify(setWorkflowEmailSchedule(schedule, rearm
+      ? {
+        ...scheduledEntry,
+        status: "scheduled",
+        dueAt: nextReminderDueAt(new Date(attempt.attemptedAt)),
+        reminder: true,
+        updatedAt: attempt.attemptedAt,
+      }
+      : {
+        ...scheduledEntry,
+        status: attempt.status,
+        updatedAt: attempt.attemptedAt,
+      }));
   }
   await updateListItemFields(
     token,
@@ -773,7 +792,12 @@ export function buildWorkflowActionEmail(
         ? "You should have been copied on this step's email when it first went out, but the copy was missed. This is that copy, sent again automatically."
         : "This email was sent again automatically to correct an earlier one. If you have already acted on it, there is nothing more to do.",
     }
-    : undefined;
+    : params.reminder
+      ? {
+        label: "Reminder",
+        text: "This step is still waiting, and today is the last day the permit is valid.",
+      }
+      : undefined;
 
   const rendered = renderWorkflowEmail({
     // The line the inbox shows next to the subject.
@@ -822,7 +846,7 @@ export function buildWorkflowActionEmail(
 
   return {
     to: toRecipientList(params.recipient),
-    subject: `${params.resend ? `${RESEND_SUBJECT_TAG} ` : ""}${subjectLead}: ${params.formTitle}${referenceSuffix}`,
+    subject: `${params.resend ? `${RESEND_SUBJECT_TAG} ` : params.reminder ? `${REMINDER_SUBJECT_TAG} ` : ""}${subjectLead}: ${params.formTitle}${referenceSuffix}`,
     body: rendered.html,
     attachments: rendered.attachments,
   };

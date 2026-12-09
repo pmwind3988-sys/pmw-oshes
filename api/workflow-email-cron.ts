@@ -17,6 +17,8 @@ import { REFERENCE_NO_FIELD } from "./_utils/referenceNumber.js";
 import { parseValidEmailList } from "./_utils/layerRecipients.js";
 import { testRunDispatchFor } from "./_utils/testRun.js";
 import { resolveSubmitterCc } from "./_utils/submitterCc.js";
+import { parseValidityRule, VALIDITY_RULE_COLUMN } from "./_utils/permitValidity.js";
+import { layerReminderDecision, nextReminderDueAt } from "./_utils/layerReminder.js";
 
 function scheduledRecipients(recipient: string): string | string[] {
   const parsed = parseValidEmailList(recipient);
@@ -73,6 +75,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         const dueEntries = getDueWorkflowEmailSchedules(item.fields.WorkflowEmailSchedule);
         for (const entry of dueEntries) {
           examined++;
+          // A layer-3 reminder goes out once, on the permit's valid-till day
+          // (no buffer), while the step is still open. Before that day it is
+          // pushed to tomorrow; after it, or once the step closes, it ends.
+          if (entry.reminder) {
+            const decision = layerReminderDecision(
+              parseValidityRule(form.fields[VALIDITY_RULE_COLUMN]),
+              item.fields,
+              new Date(),
+              entry.updatedAt,
+            );
+            if (decision !== "send") {
+              const now = new Date();
+              const next = setWorkflowEmailSchedule(
+                parseWorkflowEmailSchedule(item.fields.WorkflowEmailSchedule),
+                decision === "wait"
+                  // updatedAt is kept: it marks when the email last went out.
+                  ? { ...entry, dueAt: nextReminderDueAt(now) }
+                  : { ...entry, status: "sent", updatedAt: now.toISOString() },
+              );
+              await updateListItemFields(token, formTitle, item.id, {
+                WorkflowEmailSchedule: JSON.stringify(next),
+              });
+              continue;
+            }
+          }
           const currentLayer = Number(item.fields.CurrentLayer || item.fields.CurrentApprovalLayer || 0);
           if (currentLayer && currentLayer !== entry.layer) continue;
 
@@ -111,7 +138,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           try {
             // Entries saved by the browser's sign-off carry no CC, so a layer-2
             // entry without one asks the form's switch at send time.
-            const cc = entry.cc?.length
+            // Reminders go to the step's holder only; the submitter was copied once.
+            const cc = entry.reminder ? undefined : entry.cc?.length
               ? entry.cc
               : await resolveSubmitterCc(token, {
                 formTitle,
@@ -135,6 +163,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 authMode: entry.authMode,
                 referenceNo: String(item.fields[REFERENCE_NO_FIELD] || ""),
                 submittedAt: entry.submittedAt,
+                reminder: entry.reminder === true,
               }), cc),
               {
                 listTitle: formTitle,
