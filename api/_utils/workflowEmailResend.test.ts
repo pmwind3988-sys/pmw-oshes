@@ -28,10 +28,12 @@ describe("resend labels", () => {
     expect(mail.body).toContain("secret-token");
   });
 
-  it("gives the requester's copy no review link", () => {
+  it("gives the requester's copy the same link and copy button as the original", () => {
     const mail = buildWorkflowActionEmail({ ...base, recipient: base.submittedBy, resend: true, submitterCopy: true });
-    expect(mail.subject).toContain("For your information");
-    expect(mail.body).toContain("Your form has moved on");
-    expect(mail.body).not.toContain("secret-token");
+    expect(mail.subject.startsWith(RESEND_SUBJECT_TAG)).toBe(true);
+    expect(mail.body).toContain("secret-token");
+    expect(mail.body).toContain("Copy link to share");
+    expect(mail.body).toContain("Or open it myself");
+    expect(mail.body).toContain("the copy was missed");
   });
 });

@@ -124,9 +124,9 @@ export interface WorkflowActionEmailParams {
    */
   resend?: boolean;
   /**
-   * The copy for the person who submitted, not the reviewer: no link or button
-   * (a public link would let them sign their own form), and wording that says
-   * nothing is needed from them.
+   * The requester's copy of this email, resent because the CC was missed. It is
+   * the same email the CC would have carried (link, copy button and all); only
+   * the resend banner explains why it arrived.
    */
   submitterCopy?: boolean;
   /** A daily repeat of a layer's email (layerReminder.ts): "Reminder" subject tag and banner. */
@@ -784,7 +784,7 @@ export function buildWorkflowActionEmail(
   const referenceNo = (params.referenceNo ?? "").trim();
   const referenceSuffix = referenceNo ? ` · ${referenceNo}` : "";
   const copy = params.submitterCopy === true;
-  const subjectLead = copy ? "For your information" : isPublic ? "Share to sign" : isEvaluation ? "To evaluate" : "To approve";
+  const subjectLead = isPublic ? "Share to sign" : isEvaluation ? "To evaluate" : "To approve";
   const banner = params.resend
     ? {
       label: "Automated resend · correction",
@@ -801,14 +801,10 @@ export function buildWorkflowActionEmail(
 
   const rendered = renderWorkflowEmail({
     // The line the inbox shows next to the subject.
-    preheader: copy
-      ? `${params.formTitle} ${referenceNo || submissionId} has moved to layer ${params.layer}. Nothing is needed from you.`
-      : isPublic
+    preheader: isPublic
       ? `${params.formTitle} ${referenceNo || submissionId}: pass the ${actionNoun} link to the signer.`
       : `${params.formTitle} ${referenceNo || submissionId} is waiting for your ${actionNoun}.`,
-    title: copy
-      ? "Your form has moved on"
-      : isPublic
+    title: isPublic
       ? `Share the ${actionNoun} link`
       : isEvaluation ? "Please evaluate" : "Please approve",
     heroIcon: isPublic ? "hero-link" : isEvaluation ? "hero-evaluate" : "hero-approve",
@@ -817,7 +813,7 @@ export function buildWorkflowActionEmail(
       current: params.layer,
       total: params.totalLayers,
       currentLabel: isEvaluation ? "Evaluate" : "Approve",
-      currentTag: copy || isPublic ? "Now" : "Your step",
+      currentTag: isPublic ? "Now" : "Your step",
       currentIcon: isEvaluation ? "step-evaluate" : "step-approve",
     },
     facts: [
@@ -826,7 +822,7 @@ export function buildWorkflowActionEmail(
       { icon: "fact-clock", label: "Submitted on", value: formatSubmittedAt(params.submittedAt) },
     ],
     ...(banner ? { banner } : {}),
-    ...(copy ? {} : isPublic
+    ...(isPublic
       ? {
         share: {
           url: params.reviewLink,

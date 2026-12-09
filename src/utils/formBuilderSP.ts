@@ -1393,7 +1393,7 @@ interface EmailParams {
     referenceNo?: string;
     /** Labels the email as an automated resend correcting an earlier one. */
     resend?: boolean;
-    /** The submitter's own copy (no link); the server only sends it to the stored submitter. */
+    /** The requester's resent CC copy (same link as the original); the server only sends it to the stored submitter. */
     submitterCopy?: boolean;
   };
   /**
