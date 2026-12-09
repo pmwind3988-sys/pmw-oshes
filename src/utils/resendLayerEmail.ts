@@ -42,6 +42,20 @@ function currentLayer(record: PortalRecord) {
   return { step, config };
 }
 
+/** The layer whose email copies the submitter (see api/_utils/ccSubmitter.ts). */
+const CC_LAYER = 2;
+
+/**
+ * The submitter's address, when the waiting layer is the one that copies them
+ * and they signed in to submit (a guest has no address). Null otherwise.
+ */
+export function submitterCopyAddress(record: PortalRecord): string | null {
+  const layer = currentLayer(record);
+  if (!layer || layer.step.layerNumber !== CC_LAYER) return null;
+  const [address] = parseValidEmailList(record.submitter);
+  return address ?? null;
+}
+
 /** Whether this record has a live layer whose email can be sent again. */
 export function canResendLayerEmail(record: PortalRecord): boolean {
   return currentLayer(record) !== null;
@@ -104,6 +118,7 @@ export async function resendLayerEmail(
   record: PortalRecord,
   recipients: string[],
   formSlug: string,
+  options: { submitterCopy?: boolean } = {},
 ): Promise<ResendResult> {
   const layer = currentLayer(record);
   if (!layer) throw new Error("This record has no layer waiting, so there is no email to resend.");
@@ -158,6 +173,9 @@ export async function resendLayerEmail(
       authMode: isPublic ? "public" : "365",
       ...(record.submission.submittedAt ? { submittedAt: record.submission.submittedAt } : {}),
       ...(reference ? { referenceNo: reference } : {}),
+      // Every send from here is a resend, and the email says so.
+      resend: true,
+      ...(options.submitterCopy ? { submitterCopy: true } : {}),
     },
   });
 
@@ -165,13 +183,17 @@ export async function resendLayerEmail(
   const audit = await writeAuditEntry(context.spClient, {
     reference: record.reference,
     who: context.actorName,
-    event: `Layer email resent to ${to.join(", ")} (${record.layerLabel})`,
+    event: options.submitterCopy
+      ? `Requester's CC copy resent to ${to.join(", ")} (${record.layerLabel})`
+      : `Layer email resent to ${to.join(", ")} (${record.layerLabel})`,
   });
 
   return {
     fields: patch,
     audit,
     recipients: to,
-    toast: `Email for ${record.layerLabel} of ${record.reference} sent to ${who}.`,
+    toast: options.submitterCopy
+      ? `Requester's copy for ${record.reference} resent to ${who}.`
+      : `Email for ${record.layerLabel} of ${record.reference} resent to ${who}.`,
   };
 }

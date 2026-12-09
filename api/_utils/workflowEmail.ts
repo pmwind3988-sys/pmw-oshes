@@ -115,7 +115,20 @@ export interface WorkflowActionEmailParams {
    * in the subject, because that is the ID people search their mailbox for.
    */
   referenceNo?: string;
+  /**
+   * Marks the email as an automated resend correcting an earlier one: a
+   * "Resent" subject tag and a highlighted banner.
+   */
+  resend?: boolean;
+  /**
+   * The copy for the person who submitted, not the reviewer: no link or button
+   * (a public link would let them sign their own form), and wording that says
+   * nothing is needed from them.
+   */
+  submitterCopy?: boolean;
 }
+
+export const RESEND_SUBJECT_TAG = "[Resent · Correction]";
 
 /** Splits a recipient field into addresses, whichever shape it arrived in. */
 export function toRecipientList(recipient: string | string[]): string[] {
@@ -527,6 +540,8 @@ export interface WorkflowEmailTemplateParams {
   share?: { url: string; copyHref: string; openHref: string; openLabel: string };
   /** Signed-in layers: the one button and its sign-in hint. */
   primaryAction?: { href: string; label: string; hint: string };
+  /** A highlighted label above the hero, e.g. marking an automated resend. */
+  banner?: { label: string; text: string };
 }
 
 export interface RenderedWorkflowEmail {
@@ -572,6 +587,18 @@ export function renderWorkflowEmail(params: WorkflowEmailTemplateParams): Render
                 <td bgcolor="#F1F5F9" style="padding:6px 14px;border-radius:4px;font-size:14px;line-height:20px;font-weight:700;color:#0B4A80;white-space:nowrap">${icon("ref", "", true)}&nbsp;${escapeHtml(referenceNo)}</td>
               </tr></table>
             </td></tr>`
+    : "";
+
+  // Sits above everything else, so a resend is recognisable before anything is read.
+  const bannerHtml = params.banner
+    ? `<tr><td align="center">
+                <table ${TABLE_ATTRS} width="100%" style="border-collapse:collapse"><tr>
+                  <td bgcolor="#FFF4CE" style="padding:12px 16px;border:1px solid #F2C94C;border-radius:6px">
+                    <div style="font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#7A4B00">${escapeHtml(params.banner.label)}</div>
+                    <div style="padding-top:4px;font-size:14px;line-height:20px;color:#3D2E00">${escapeHtml(params.banner.text)}</div>
+                  </td>
+                </tr></table>
+              </td></tr>${spacer(20)}`
     : "";
 
   let progressHtml = "";
@@ -692,6 +719,7 @@ export function renderWorkflowEmail(params: WorkflowEmailTemplateParams): Render
         <tr>
           <td class="pad" align="center" style="padding:32px 32px 28px">
             <table ${TABLE_ATTRS} width="100%" style="border-collapse:collapse">
+              ${bannerHtml}
               <tr><td align="center">${tile(64, "#E6F0FA", icon(params.heroIcon), "border-radius:8px")}</td></tr>
               ${spacer(14)}<tr><td align="center"><h1 style="margin:0;font-size:26px;line-height:32px;font-weight:700;color:#111827">${escapeHtml(params.title)}</h1></td></tr>
               ${referenceHtml}
@@ -736,14 +764,27 @@ export function buildWorkflowActionEmail(
   // subject and the badge. Both disappear on forms that do not issue references.
   const referenceNo = (params.referenceNo ?? "").trim();
   const referenceSuffix = referenceNo ? ` · ${referenceNo}` : "";
-  const subjectLead = isPublic ? "Share to sign" : isEvaluation ? "To evaluate" : "To approve";
+  const copy = params.submitterCopy === true;
+  const subjectLead = copy ? "For your information" : isPublic ? "Share to sign" : isEvaluation ? "To evaluate" : "To approve";
+  const banner = params.resend
+    ? {
+      label: "Automated resend · correction",
+      text: copy
+        ? "You should have been copied on this step's email when it first went out, but the copy was missed. This is that copy, sent again automatically."
+        : "This email was sent again automatically to correct an earlier one. If you have already acted on it, there is nothing more to do.",
+    }
+    : undefined;
 
   const rendered = renderWorkflowEmail({
     // The line the inbox shows next to the subject.
-    preheader: isPublic
+    preheader: copy
+      ? `${params.formTitle} ${referenceNo || submissionId} has moved to layer ${params.layer}. Nothing is needed from you.`
+      : isPublic
       ? `${params.formTitle} ${referenceNo || submissionId}: pass the ${actionNoun} link to the signer.`
       : `${params.formTitle} ${referenceNo || submissionId} is waiting for your ${actionNoun}.`,
-    title: isPublic
+    title: copy
+      ? "Your form has moved on"
+      : isPublic
       ? `Share the ${actionNoun} link`
       : isEvaluation ? "Please evaluate" : "Please approve",
     heroIcon: isPublic ? "hero-link" : isEvaluation ? "hero-evaluate" : "hero-approve",
@@ -752,7 +793,7 @@ export function buildWorkflowActionEmail(
       current: params.layer,
       total: params.totalLayers,
       currentLabel: isEvaluation ? "Evaluate" : "Approve",
-      currentTag: isPublic ? "Now" : "Your step",
+      currentTag: copy || isPublic ? "Now" : "Your step",
       currentIcon: isEvaluation ? "step-evaluate" : "step-approve",
     },
     facts: [
@@ -760,7 +801,8 @@ export function buildWorkflowActionEmail(
       { icon: "fact-user", label: "Submitted by", value: params.submittedBy },
       { icon: "fact-clock", label: "Submitted on", value: formatSubmittedAt(params.submittedAt) },
     ],
-    ...(isPublic
+    ...(banner ? { banner } : {}),
+    ...(copy ? {} : isPublic
       ? {
         share: {
           url: params.reviewLink,
@@ -780,7 +822,7 @@ export function buildWorkflowActionEmail(
 
   return {
     to: toRecipientList(params.recipient),
-    subject: `${subjectLead}: ${params.formTitle}${referenceSuffix}`,
+    subject: `${params.resend ? `${RESEND_SUBJECT_TAG} ` : ""}${subjectLead}: ${params.formTitle}${referenceSuffix}`,
     body: rendered.html,
     attachments: rendered.attachments,
   };

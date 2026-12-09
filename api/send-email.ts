@@ -52,6 +52,10 @@ interface LayerEmailFacts {
   authMode: "365" | "public";
   submittedAt?: string;
   referenceNo?: string;
+  /** Marks the email as an automated resend correcting an earlier one. */
+  resend?: boolean;
+  /** The submitter's own copy of the notice (no link), sent to the submitter only. */
+  submitterCopy?: boolean;
 }
 
 /**
@@ -79,6 +83,8 @@ function readLayerEmailFacts(value: unknown): LayerEmailFacts | null {
     authMode: value.authMode,
     submittedAt: text(value.submittedAt) || undefined,
     referenceNo: text(value.referenceNo) || undefined,
+    ...(value.resend === true ? { resend: true } : {}),
+    ...(value.submitterCopy === true ? { submitterCopy: true } : {}),
   };
 }
 
@@ -196,7 +202,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
     const testRun = dispatch.kind === "redirect" ? dispatch.redirect : undefined;
 
-    if (context) {
+    if (context && layerFacts?.submitterCopy) {
+      // The submitter's copy goes to the stored submitter and nobody else, and
+      // is not logged against the layer: that log records the reviewer's email.
+      const submitter = String(storedFields?.SubmittedBy ?? "").trim().toLowerCase();
+      if (!submitter || recipients.some((recipient) => recipient.trim().toLowerCase() !== submitter)) {
+        return res.status(400).json({ error: "A submitter copy can only go to the person who submitted this record." });
+      }
+      await sendGraphEmail(token, testRun ? redirectTestMessage(message, testRun) : message);
+    } else if (context) {
       // A layer-2 notice copies the submitter when the form has it switched on.
       // Worked out here from the stored rows, so the signed-in sign-off (which
       // sends through this route) copies them just as the server route does.
