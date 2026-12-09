@@ -120,7 +120,61 @@ describe("guard handler: list and get", () => {
     const { call, store } = setup();
     const res = await call({ action: "list", method: "GET", query: { kind: "contractor", gate: "f3" } });
     expect(res.status).toBe(200);
-    expect(store.list).toHaveBeenCalledWith("contractor", "f3", "2026-12-03T07:50:00.000Z");
+    expect(store.list).toHaveBeenCalledWith("contractor", "f3", "2026-12-03T07:50:00.000Z", undefined);
+    expect(res.body).toMatchObject({ today: "2026-12-04", earliest: "2026-11-28" });
+  });
+
+  it("lists whole Malaysia days inside the 7-day look-back, and refuses others", async () => {
+    const { call, store } = setup();
+    const list = (from: string, to: string) =>
+      call({ action: "list", method: "GET", query: { kind: "contractor", gate: "f3", from, to } });
+    expect((await list("2026-11-28", "2026-12-04")).status).toBe(200);
+    expect(store.list).toHaveBeenLastCalledWith("contractor", "f3", "2026-11-27T16:00:00.000Z", "2026-12-04T16:00:00.000Z");
+    expect((await list("2026-11-27", "2026-12-04")).status).toBe(400); // 8 days back
+    expect((await list("2026-12-01", "2026-12-05")).status).toBe(400); // tomorrow
+    expect((await list("2026-12-03", "")).status).toBe(400); // half a range
+    expect((await list("2026-12-04", "2026-12-02")).status).toBe(400); // backwards
+  });
+
+  it("all: one page of the gate's records, newest first, with status", async () => {
+    const { call, deps } = setup();
+    const fetchXml = vi.fn(async () => ({
+      value: [
+        { cr336_companyemployeedetails52edid: "a", cr336_vehiclenumber52ed: "WDU 1", cr336_fullname52ed: "Ali", cr336_namapengawalbertugas: null },
+        { cr336_companyemployeedetails52edid: "b", cr336_namapengawalbertugas: "Abu", cr336_masakeluarkenderaan: null },
+        { cr336_companyemployeedetails52edid: "c", cr336_namapengawalbertugas: "Abu", cr336_masakeluarkenderaan: "2026-12-04T01:16:00Z" },
+      ],
+      total: 3,
+      moreRecords: false,
+    }));
+    deps.dataverse = { fetchXml } as unknown as DataverseClient;
+    const res = await call({
+      action: "all",
+      method: "GET",
+      query: { kind: "contractor", gate: "f3", page: "2", pageSize: "10", q: "wdu%", status: "inside" },
+    });
+    expect(res.status).toBe(200);
+    const body = res.body as { rows: { id: string; status: string; exit: string }[]; total: number; page: number };
+    expect(body.rows.map((r) => r.status)).toEqual(["waiting", "inside", "out"]);
+    expect(body.rows[2].exit).toBe("04/12/2026 09:16");
+    expect(body.total).toBe(3);
+    const xml = (fetchXml.mock.calls[0] as unknown as [string, string])[1];
+    expect(xml).toContain('page="2" count="10"');
+    expect(xml).toContain('<condition attribute="cr336_lokasi" operator="in"><value>471810002</value></condition>');
+    expect(xml).toContain('operator="like" value="%wdu[%]%"');
+    expect(xml).toContain('<condition attribute="cr336_masakeluarkenderaan" operator="null"/>');
+    expect(xml).not.toMatch(/signature|contactnumber|email52ed/);
+  });
+
+  it("all: refuses bad paging, status, search or dates", async () => {
+    const { call } = setup();
+    const all = (query: Record<string, string>) =>
+      call({ action: "all", method: "GET", query: { kind: "contractor", gate: "f3", ...query } });
+    expect((await all({ pageSize: "500" })).status).toBe(400);
+    expect((await all({ page: "0" })).status).toBe(400);
+    expect((await all({ status: "gone" })).status).toBe(400);
+    expect((await all({ q: "x".repeat(51) })).status).toBe(400);
+    expect((await all({ from: "2026-12-04" })).status).toBe(400);
   });
 
   it("returns the record with its purpose label and no odata annotations", async () => {
@@ -132,14 +186,24 @@ describe("guard handler: list and get", () => {
     expect(record).not.toHaveProperty("@odata.etag");
   });
 
-  it("answers 404 for a record outside the gate, older than 24 h, or missing", async () => {
+  it("answers 404 for a record outside the gate or missing", async () => {
     const q = { kind: "contractor", gate: "f3", id: ID };
     const wrongGate = setup(contractor({ cr336_lokasi: 471810003 }));
     expect((await wrongGate.call({ action: "get", method: "GET", query: q })).status).toBe(404);
-    const old = setup(contractor({ createdon: "2026-12-03T07:49:59Z" }));
-    expect((await old.call({ action: "get", method: "GET", query: q })).status).toBe(404);
     const missing = setup(null);
     expect((await missing.call({ action: "get", method: "GET", query: q })).status).toBe(404);
+  });
+
+  it("reads an old record as not editable, and refuses to change it", async () => {
+    const q = { kind: "contractor", gate: "f3", id: ID };
+    const old = setup(contractor({ createdon: "2026-11-27T15:59:59Z" }));
+    const res = await old.call({ action: "get", method: "GET", query: q });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: "waiting", editable: false });
+    expect((await old.call({ action: "exit", body: q })).status).toBe(404);
+    expect(old.store.patch).not.toHaveBeenCalled();
+    const week = setup(contractor({ createdon: "2026-11-27T16:00:00Z" }));
+    expect((await week.call({ action: "get", method: "GET", query: q })).body).toMatchObject({ editable: true });
   });
 
   it("answers 400 for a bad id, gate or kind", async () => {
@@ -198,6 +262,25 @@ describe("guard handler: guard section", () => {
     const res = await call({ action: "guard", body: { ...base, guardName: "Ali" } });
     expect(res.status).toBe(409);
     expect(store.patch).not.toHaveBeenCalled();
+  });
+
+  it("Hantar & rekod masa keluar: writes the guard section and the exit time together", async () => {
+    const { call, store } = setup();
+    const res = await call({ action: "guard", body: { ...base, guardName: "Ali", exitNow: true } });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true, at: "2026-12-04T07:50:00Z" });
+    expect(store.patch).toHaveBeenCalledWith(
+      "contractor",
+      ID,
+      expect.objectContaining({ cr336_namapengawalbertugas: "Ali", cr336_masakeluarkenderaan: "2026-12-04T07:50:00Z" }),
+      ETAG,
+    );
+    const v = setup(visitor());
+    await v.call({ action: "guard", body: { kind: "visitor", id: ID, gate: "f3", pass: "7", exitNow: true } });
+    expect(v.store.patch).toHaveBeenCalledWith("visitor", ID, { cr336_nopass: "7", cr336_timeout: "2026-12-04T07:50:00Z" }, ETAG);
+    const gone = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T07:00:00Z" }));
+    expect((await gone.call({ action: "guard", body: { ...base, guardName: "Ali", exitNow: true } })).status).toBe(409);
+    expect(gone.store.patch).not.toHaveBeenCalled();
   });
 
   it("visitor: blank pass is 400; otherwise writes only cr336_nopass", async () => {
@@ -309,14 +392,22 @@ describe("dataverse guard store", () => {
       { cr336_companyemployeedetails52edid: "b", cr336_vehiclenumber52ed: "JKL 2", cr336_companyname52ed: "XYZ", cr336_namapengawalbertugas: "Ali", cr336_masakeluarkenderaan: null },
       { cr336_companyemployeedetails52edid: "c", cr336_namapengawalbertugas: "Ali", cr336_masakeluarkenderaan: "2026-12-04T10:00:00Z" },
     ]);
-    const out = await createDataverseGuardStore(client).list("contractor", "f1f2", "2026-12-03T07:50:00.000Z");
-    expect(out.waiting).toEqual([{ id: "a", title: "WDU 1", subtitle: "ABC · Cement", time: "04/12/2026 15:37" }]);
+    const out = await createDataverseGuardStore(client).list(
+      "contractor",
+      "f1f2",
+      "2026-12-03T07:50:00.000Z",
+      "2026-12-04T16:00:00.000Z",
+    );
+    expect(out.waiting).toEqual([{ id: "a", title: "WDU 1", name: "", subtitle: "ABC · Cement", time: "04/12/2026 15:37" }]);
     expect(out.inside.map((r) => r.id)).toEqual(["b"]);
     const path = (get.mock.calls[0] as unknown as [string])[0];
     expect(decodeURIComponent(path)).toContain(
-      "$filter=(cr336_lokasi eq 471810000 or cr336_lokasi eq 471810001) and createdon ge 2026-12-03T07:50:00.000Z",
+      "$filter=(cr336_lokasi eq 471810000 or cr336_lokasi eq 471810001) and createdon ge 2026-12-03T07:50:00.000Z" +
+        " and createdon lt 2026-12-04T16:00:00.000Z" +
+        " and (cr336_namapengawalbertugas eq null or cr336_masakeluarkenderaan eq null)",
     );
-    expect(path).toContain("$orderby=createdon desc&$top=200");
+    expect(path).toContain("cr336_fullname52ed");
+    expect(path).toContain("$orderby=createdon desc&$top=500");
     expect(path).not.toMatch(/signature|contactnumber|email52ed/);
   });
 

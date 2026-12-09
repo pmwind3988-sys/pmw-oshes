@@ -183,13 +183,17 @@ function parseDay(v: unknown): number | null {
 /**
  * Malaysia dates `from`..`to` (inclusive) as UTC bounds: MYT midnight of `from`
  * up to, not including, MYT midnight of the day after `to`. Null when invalid
- * or longer than 92 days.
+ * or longer than `maxDays` (92 by default).
  */
-export function mytRange(from: unknown, to: unknown): { fromIso: string; toIso: string } | null {
+export function mytRange(
+  from: unknown,
+  to: unknown,
+  maxDays = MAX_RANGE_DAYS,
+): { fromIso: string; toIso: string } | null {
   const a = parseDay(from);
   const b = parseDay(to);
   if (a === null || b === null || b < a) return null;
-  if ((b - a) / DAY_MS + 1 > MAX_RANGE_DAYS) return null;
+  if ((b - a) / DAY_MS + 1 > maxDays) return null;
   return {
     fromIso: new Date(a - MYT_OFFSET_MS).toISOString(),
     toIso: new Date(b + DAY_MS - MYT_OFFSET_MS).toISOString(),
