@@ -296,6 +296,9 @@
   font-size: var(--nf-fs-help);
   color: var(--nf-ink-soft);
   line-height: 1.55;
+  /* Keep the builder's line breaks: a multi-line hint (the PTW work performer
+     acknowledgement above the signature) reads as separate points, not one run. */
+  white-space: pre-line;
 }
 
 /* A host-supplied line under the control (e.g. a permit's end date). */
