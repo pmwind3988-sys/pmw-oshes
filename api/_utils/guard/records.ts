@@ -1,5 +1,5 @@
 import { locationLabel, purposeLabel, TABLES, type GuardKind } from "./gates.js";
-import { displayMyt } from "./time.js";
+import { displayMyt12 } from "./time.js";
 
 export interface RecordsFetchOptions {
   gates: number[] | "all";
@@ -57,8 +57,8 @@ const when = (kind: GuardKind, header: string, attribute: string, column: "entry
   attribute,
   // Entry falls back to the created time when the arrival form left it empty (as the guard list does).
   format: (r) =>
-    displayMyt(kind, column, str(r[attribute]) || null) ||
-    (column === "entry" ? displayMyt(kind, "created", str(r.createdon) || null) : ""),
+    displayMyt12(kind, column, str(r[attribute]) || null) ||
+    (column === "entry" ? displayMyt12(kind, "created", str(r.createdon) || null) : ""),
 });
 
 /** DD/MM/YYYY from the date part of a date-only column; no time-zone shifting. */

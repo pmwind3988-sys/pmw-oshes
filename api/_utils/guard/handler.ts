@@ -20,7 +20,7 @@ import {
   signatureAttributes,
 } from "./records.js";
 import { GUARD_FILLED_COLUMN, type Detail, type GuardStore } from "./store.js";
-import { exitValueFor, GUARD_LOOKBACK_DAYS, guardWindowStart, mytToday, realTimeOfExit } from "./time.js";
+import { exitValueFor, GUARD_LOOKBACK_DAYS, guardWindowStart, mytLocalToDate, mytToday, realTimeOfExit } from "./time.js";
 
 export interface GuardRequest {
   method: string;
@@ -213,10 +213,15 @@ async function dispatch(
 
   // Check the request's own fields before reading Dataverse.
   let fields: Record<string, unknown> = {};
+  let chosenExit: Date | null = null;
   if (action === "guard") {
     const checked = guardFields(kind, body);
     if (isFailure(checked)) return checked;
     fields = checked;
+    if (body.exitAt !== undefined) {
+      chosenExit = mytLocalToDate(body.exitAt);
+      if (!chosenExit) return fail(400, "Masa keluar tidak sah.");
+    }
   }
   let undoAt = 0;
   if (action === "undo-exit") {
@@ -244,12 +249,20 @@ async function dispatch(
 
   if (action === "guard") {
     if (isFilled(record[GUARD_FILLED_COLUMN[kind]])) return conflict();
-    // "Hantar & rekod masa keluar": the guard section and the exit time in one write.
-    if (body.exitNow === true) {
+    // "Hantar & rekod masa keluar" (now) or "Hantar & pilih masa keluar" (a chosen
+    // time): the guard section and the exit time in one write.
+    if (body.exitNow === true || chosenExit) {
       if (isFilled(record[exitColumn])) return conflict();
-      const at = exitValueFor(kind, now);
+      if (chosenExit) {
+        // Minute precision: not before the minute the record was made, not in the future.
+        const created = new Date(String(record[TABLES[kind].created])).getTime();
+        const createdMinute = Math.floor(created / 60_000) * 60_000;
+        if (chosenExit.getTime() < createdMinute) return fail(400, "Masa keluar sebelum masa masuk.");
+        if (chosenExit.getTime() > now.getTime() + 60_000) return fail(400, "Masa keluar belum berlaku.");
+      }
+      const at = exitValueFor(kind, chosenExit ?? now);
       await deps.store.patch(kind, id, { ...fields, [exitColumn]: at }, etag);
-      return { status: 200, body: { ok: true, at } };
+      return { status: 200, body: { ok: true, at, chosen: !!chosenExit } };
     }
     await deps.store.patch(kind, id, fields, etag);
     return { status: 200, body: { ok: true } };

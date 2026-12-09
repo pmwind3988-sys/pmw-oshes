@@ -295,7 +295,7 @@ account as usual.
   - File names: `rekod-kenderaan-<gate>-<from>-<to>.xlsx` /
     `rekod-pelawat-…`.
   - Columns: every column in "The two tables" above, choice values as their
-    labels, times in Malaysia local time as `DD/MM/YYYY HH:mm`.
+    labels, times in Malaysia local time as `DD/MM/YYYY h:mm AM/PM` (12-hour, since 2026-12-09).
 - **Pagination, server-side.** The table loads one page at a time: 50 rows
   (choice of 25 / 50 / 100), newest first. Bar under the table: "1–50 daripada
   1,284", first / previous / page numbers / next / last. The server queries
@@ -392,5 +392,12 @@ be added as an application user.
 - **Hantar & rekod masa keluar:** the **…** button beside Hantar offers it; one
   write sets the guard section and the exit time (`exitNow: true`), then the
   usual Batal bar can undo the exit.
+- **Hantar & pilih masa keluar… (added 2026-12-09):** the same menu opens a
+  date-and-time field (Malaysia time, minute precision, default now). The guard
+  section and that exit time are written together (`exitAt: "YYYY-MM-DDTHH:mm"`).
+  Refused if before the minute the record was created or more than a minute in
+  the future. No Batal bar for a chosen time; the confirmation names the time.
+- **12-hour times (added 2026-12-09):** the guard page and the supervisor
+  records screen and exports show times as `h:mm AM/PM`.
 - This widens what the shared guard password can see (all records of a gate,
   read-only) — decided by the product owner on 2026-12-09.

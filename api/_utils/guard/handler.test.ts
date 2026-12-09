@@ -268,7 +268,7 @@ describe("guard handler: guard section", () => {
     const { call, store } = setup();
     const res = await call({ action: "guard", body: { ...base, guardName: "Ali", exitNow: true } });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true, at: "2026-12-04T07:50:00Z" });
+    expect(res.body).toEqual({ ok: true, at: "2026-12-04T07:50:00Z", chosen: false });
     expect(store.patch).toHaveBeenCalledWith(
       "contractor",
       ID,
@@ -281,6 +281,31 @@ describe("guard handler: guard section", () => {
     const gone = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T07:00:00Z" }));
     expect((await gone.call({ action: "guard", body: { ...base, guardName: "Ali", exitNow: true } })).status).toBe(409);
     expect(gone.store.patch).not.toHaveBeenCalled();
+  });
+
+  it("Hantar & pilih masa keluar: writes the chosen Malaysia time as UTC", async () => {
+    // NOW is 15:50 MYT on 4 Dec; the record was created 15:00 MYT.
+    const { call, store } = setup();
+    const res = await call({ action: "guard", body: { ...base, guardName: "Ali", exitAt: "2026-12-04T15:20" } });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true, at: "2026-12-04T07:20:00Z", chosen: true });
+    expect(store.patch).toHaveBeenCalledWith(
+      "contractor",
+      ID,
+      expect.objectContaining({ cr336_namapengawalbertugas: "Ali", cr336_masakeluarkenderaan: "2026-12-04T07:20:00Z" }),
+      ETAG,
+    );
+  });
+
+  it("refuses a chosen exit time that is malformed, before entry or in the future", async () => {
+    for (const exitAt of ["2026-12-04 15:20", "2026-02-31T10:00", "2026-12-04T14:59", "2026-12-04T15:52", 123]) {
+      const { call, store } = setup();
+      const res = await call({ action: "guard", body: { ...base, guardName: "Ali", exitAt } });
+      expect(res.status, String(exitAt)).toBe(400);
+      expect(store.patch).not.toHaveBeenCalled();
+    }
+    const edge = setup();
+    expect((await edge.call({ action: "guard", body: { ...base, guardName: "Ali", exitAt: "2026-12-04T15:00" } })).status).toBe(200);
   });
 
   it("visitor: blank pass is 400; otherwise writes only cr336_nopass", async () => {
