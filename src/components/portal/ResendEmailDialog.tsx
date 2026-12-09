@@ -17,10 +17,10 @@ import { editorial } from "../../theme/editorial";
 import ReferenceTag from "../ReferenceTag";
 import { usePortal } from "../../contexts/PortalContext";
 import { parseEmailList, isLayerEmail } from "../../utils/layerRecipients";
-import { resendLayerEmail, usualLayerRecipients } from "../../utils/resendLayerEmail";
+import { resendLayerEmail, submitterCopyAddress, usualLayerRecipients } from "../../utils/resendLayerEmail";
 import type { PortalRecord } from "../../types";
 
-type Target = "usual" | "custom";
+type Target = "usual" | "requester" | "custom";
 
 /**
  * Send the waiting layer's email again — to the people it normally goes to, or
@@ -68,8 +68,14 @@ export default function ResendEmailDialog({ record, onClose }: { record: PortalR
   if (!record) return null;
 
   const slug = catalogue.find((entry) => entry.listTitle === record.listTitle)?.slug ?? "";
-  const recipients = target === "usual" ? usual ?? [] : typed;
-  const canSend = !sending && (target === "usual" ? (usual?.length ?? 0) > 0 : customValid);
+  // Layer 2 only: the copy the requester should have been CC'd on.
+  const requester = submitterCopyAddress(record);
+  const recipients = target === "usual" ? usual ?? [] : target === "requester" ? (requester ? [requester] : []) : typed;
+  const canSend = !sending && (
+    target === "usual" ? (usual?.length ?? 0) > 0
+      : target === "requester" ? Boolean(requester)
+        : customValid
+  );
 
   const send = async () => {
     setSending(true);
@@ -79,6 +85,7 @@ export default function ResendEmailDialog({ record, onClose }: { record: PortalR
         record,
         recipients,
         slug,
+        { submitterCopy: target === "requester" },
       );
       if (Object.keys(result.fields).length) applyPatch(record, result.fields);
       appendAudit(result.audit);
@@ -105,6 +112,9 @@ export default function ResendEmailDialog({ record, onClose }: { record: PortalR
       <DialogContent>
         <Typography variant="body2" sx={{ color: editorial.muted, mb: 2 }}>
           Sends the {record.layerLabel} email again, with the same link. Who signs this layer does not change.
+        </Typography>
+        <Typography variant="body2" sx={{ color: editorial.muted, mb: 2 }}>
+          The email is labelled <strong>Automated resend · correction</strong> so the reader knows it is not a new request.
         </Typography>
 
         <RadioGroup value={target} onChange={(event) => setTarget(event.target.value as Target)}>
@@ -133,6 +143,21 @@ export default function ResendEmailDialog({ record, onClose }: { record: PortalR
               </Box>
             }
           />
+          {requester ? (
+            <FormControlLabel
+              value="requester"
+              control={<Radio />}
+              sx={{ alignItems: "flex-start", minHeight: 44, m: 0, mt: 1, "& .MuiRadio-root": { mt: -0.5 } }}
+              label={
+                <Box sx={{ pt: 0.75 }}>
+                  <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Requester only (resend CC copy)</Typography>
+                  <Typography sx={{ fontSize: 12, color: editorial.muted, wordBreak: "break-word" }}>
+                    {requester} · the copy they should have been CC'd on. It has no review link, and the reviewer is not emailed again.
+                  </Typography>
+                </Box>
+              }
+            />
+          ) : null}
           <FormControlLabel
             value="custom"
             control={<Radio />}
@@ -173,7 +198,7 @@ export default function ResendEmailDialog({ record, onClose }: { record: PortalR
           Cancel
         </Button>
         <Button variant="contained" onClick={() => void send()} disabled={!canSend}>
-          {sending ? "Sending…" : "Send email"}
+          {sending ? "Sending…" : target === "requester" ? "Resend CC copy" : "Resend email"}
         </Button>
       </DialogActions>
     </Dialog>

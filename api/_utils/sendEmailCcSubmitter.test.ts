@@ -72,6 +72,29 @@ describe("send-email copies the submitter on layer 2", () => {
     expect(graph.queryMasterFormByTitle).not.toHaveBeenCalled();
   });
 
+  it("sends the requester's copy to the stored submitter, unlogged and uncopied", async () => {
+    const body = layerMail(2);
+    await handler({
+      method: "POST",
+      headers: {},
+      body: { ...body, to: "syahid@pmw-group.com", layerEmail: { ...body.layerEmail, resend: true, submitterCopy: true } },
+    }, res());
+    expect(mail.deliverWorkflowEmail).not.toHaveBeenCalled();
+    expect(mail.sendGraphEmail).toHaveBeenCalledTimes(1);
+    expect(mail.buildWorkflowActionEmail).toHaveBeenCalledWith(expect.objectContaining({ resend: true, submitterCopy: true }));
+  });
+
+  it("refuses a requester's copy addressed to anyone else", async () => {
+    const body = layerMail(2);
+    await handler({
+      method: "POST",
+      headers: {},
+      body: { ...body, to: "someone@example.com", layerEmail: { ...body.layerEmail, submitterCopy: true } },
+    }, res());
+    expect(mail.sendGraphEmail).not.toHaveBeenCalled();
+    expect(mail.deliverWorkflowEmail).not.toHaveBeenCalled();
+  });
+
   it("still sends, without the CC, when the switch cannot be read", async () => {
     graph.queryMasterFormByTitle.mockRejectedValue(new Error("down"));
     await handler({ method: "POST", headers: {}, body: layerMail(2) }, res());

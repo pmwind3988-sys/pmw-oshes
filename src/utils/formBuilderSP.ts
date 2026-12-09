@@ -1391,6 +1391,10 @@ interface EmailParams {
     authMode: '365' | 'public';
     submittedAt?: string;
     referenceNo?: string;
+    /** Labels the email as an automated resend correcting an earlier one. */
+    resend?: boolean;
+    /** The submitter's own copy (no link); the server only sends it to the stored submitter. */
+    submitterCopy?: boolean;
   };
   /**
    * The response row a mail that is not a layer notice is about (the
