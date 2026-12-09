@@ -119,7 +119,7 @@ describe("guard handler: records", () => {
   });
 
   function setup(member = true) {
-    const fetchXml = vi.fn(async (_set: string, _xml: string) => ({
+    const fetchXml = vi.fn(async (_set: string, _xml: string): Promise<{ value: Record<string, unknown>[]; total: number; moreRecords: boolean }> => ({
       value: [{ cr336_lokasi: 471810002, cr336_purposeofvisit: 471810007, createdon: "2026-12-04T01:00:00Z" }],
       total: 1284,
       moreRecords: true,
