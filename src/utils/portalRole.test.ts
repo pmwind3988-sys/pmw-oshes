@@ -7,6 +7,7 @@ import {
   derivePortalAccess,
   derivePortalRole,
   isReadOnlyRole,
+  manageScreens,
   portalHome,
   portalTabs,
   subsScopes,
@@ -166,6 +167,13 @@ describe("navigation", () => {
     expect(allowedScreens(derivePortalAccess(input({ userEmail: "aud@pmw.gov.my", isAuditor: true })))).toContain("smoking");
     expect(allowedScreens(derivePortalAccess(input({ userEmail: "nurul@pmw.gov.my" })))).not.toContain("smoking");
     expect(allowedScreens(derivePortalAccess(input({ userEmail: "sazali@marinekita.com" })))).not.toContain("smoking");
+  });
+
+  it("shows Rekod Pengawal to admins and auditors only", () => {
+    expect(manageScreens(derivePortalAccess(input({ userEmail: "faizal@pmw.gov.my", isAdmin: true })))).toContain("guardhouse");
+    expect(manageScreens(derivePortalAccess(input({ userEmail: "aud@pmw.gov.my", isAuditor: true })))).toContain("guardhouse");
+    expect(manageScreens(derivePortalAccess(input({ userEmail: "sazali@marinekita.com" })))).not.toContain("guardhouse");
+    expect(allowedScreens(derivePortalAccess(input({ userEmail: "aud@pmw.gov.my", isAuditor: true })))).toContain("guardhouse");
   });
 
   it("lands everyone on the page that shows all the others", () => {

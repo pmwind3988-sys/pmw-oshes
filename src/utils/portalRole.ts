@@ -164,6 +164,8 @@ export function manageScreens(access: PortalAccess): PortalScreen[] {
   const screens: PortalScreen[] = [];
   if (access.canSeeAudit) screens.push("audit");
   if (access.isAdmin || access.isAuditor) screens.push("smoking");
+  // Guardhouse records from Dataverse: the same people as the smoking log.
+  if (access.isAdmin || access.isAuditor) screens.push("guardhouse");
   // Toolbox Form submissions are for OSHES admins only.
   if (access.isAdmin) screens.push("toolbox");
   return screens;

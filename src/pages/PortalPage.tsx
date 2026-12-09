@@ -9,6 +9,10 @@ import AuditScreen from "./portal/AuditScreen";
 import SmokingLogScreen from "./portal/SmokingLogScreen";
 import ToolboxScreen from "./portal/ToolboxScreen";
 import SettingsScreen from "./portal/SettingsScreen";
+import LazyRoute from "../components/LazyRoute";
+
+/** Loaded on first open: only admins and auditors ever reach it. */
+const loadGuardhouseRecords = () => import("./portal/GuardhouseRecordsScreen");
 
 function ScreenBody() {
   const { screen, focusForm, focusStatus, focusSubsScope, focusFiled, searchSeedAt } = usePortal();
@@ -21,6 +25,8 @@ function ScreenBody() {
       return <SmokingLogScreen />;
     case "toolbox":
       return <ToolboxScreen />;
+    case "guardhouse":
+      return <LazyRoute load={loadGuardhouseRecords} />;
     case "settings":
       return <SettingsScreen />;
     case "manage":
