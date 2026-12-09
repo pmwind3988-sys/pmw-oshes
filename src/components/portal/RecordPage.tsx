@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   Box,
   Button,
@@ -52,6 +52,7 @@ import {
 import { recordKey } from "../../utils/portalRecords";
 import { formatDisplayDayMonthTime } from "../../utils/displayDateTime";
 import { DEFAULT_PDF_STYLE, PDF_STYLE_LABELS, type PdfStyle } from "../../utils/pdfStyle";
+import { explainStaleChunk, warmPdfModules } from "../../utils/staleChunk";
 import { radius } from "../../theme/surfaces";
 import { SUN, TINTS } from "../../theme/simple";
 import { MessageCard } from "../simple/MessageCard";
@@ -171,6 +172,8 @@ function RecordView({ record }: { record: PortalRecord }) {
   const [busy, setBusy] = useState(false);
   /** Which PDF job is running, so the split control can say which one. */
   const [pdfBusy, setPdfBusy] = useState<"" | "download" | "attachments" | "regenerate">("");
+  // Load the PDF code now, so a deploy while this page is open cannot break the PDF buttons.
+  useEffect(() => { warmPdfModules(); }, []);
   const [pdfMenu, setPdfMenu] = useState<HTMLElement | null>(null);
   const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null);
   /** A generated PDF waiting to be read before anything is saved. */
@@ -318,7 +321,8 @@ function RecordView({ record }: { record: PortalRecord }) {
     try {
       await downloadRecordPdf(record, formSurveyJson, spClient, styleFor, showPdf);
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Could not generate the PDF.");
+      const shown = explainStaleChunk(error);
+      toast(shown instanceof Error ? shown.message : "Could not generate the PDF.");
     } finally {
       setPdfBusy("");
     }
@@ -330,7 +334,8 @@ function RecordView({ record }: { record: PortalRecord }) {
     try {
       toast(attachmentDownloadMessage(await downloadRecordPdfWithAttachments(record, formSurveyJson, spClient, styleFor, showPdf)));
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Could not build the PDF with attachments.");
+      const shown = explainStaleChunk(error);
+      toast(shown instanceof Error ? shown.message : "Could not build the PDF with attachments.");
     } finally {
       setPdfBusy("");
     }
@@ -345,7 +350,8 @@ function RecordView({ record }: { record: PortalRecord }) {
       appendAudit(result.audit);
       toast(result.toast);
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Could not rebuild the PDF.");
+      const shown = explainStaleChunk(error);
+      toast(shown instanceof Error ? shown.message : "Could not rebuild the PDF.");
     } finally {
       setPdfBusy("");
     }
