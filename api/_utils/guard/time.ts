@@ -12,15 +12,19 @@ export function wallClockAsUtc(now: Date): string {
   return wholeSecondsIso(new Date(now.getTime() + MYT_OFFSET_MS));
 }
 
-/** Exit value in the same convention as that table's entry time. */
-export function exitValueFor(kind: GuardKind, now: Date): string {
-  return kind === "contractor" ? wallClockAsUtc(now) : wholeSecondsIso(now);
+/**
+ * Exit value: true UTC for both tables. Guards' exits made in Dataverse's own
+ * form are stored this way (verified on a real contractor record, 2026-12-09:
+ * entry "09:10:00Z" as Malaysia wall clock, exit "01:16:00Z" = 09:16 MYT).
+ * Only the contractor *entry*, written by the arrival form, is wall clock.
+ */
+export function exitValueFor(_kind: GuardKind, now: Date): string {
+  return wholeSecondsIso(now);
 }
 
-/** The real instant behind a stored exit value. */
-export function realTimeOfExit(kind: GuardKind, stored: string): Date {
-  const t = new Date(stored).getTime();
-  return new Date(kind === "contractor" ? t - MYT_OFFSET_MS : t);
+/** The real instant behind a stored exit value (always true UTC). */
+export function realTimeOfExit(_kind: GuardKind, stored: string): Date {
+  return new Date(new Date(stored).getTime());
 }
 
 function pad(n: number): string {
@@ -36,8 +40,8 @@ export function displayMyt(
   if (!stored) return "";
   const t = new Date(stored).getTime();
   if (Number.isNaN(t)) return "";
-  // Contractor entry/exit are already Malaysia wall-clock stored as UTC.
-  const alreadyWallClock = kind === "contractor" && column !== "created";
+  // Only the contractor entry is Malaysia wall clock stored as UTC; the rest is true UTC.
+  const alreadyWallClock = kind === "contractor" && column === "entry";
   const d = new Date(alreadyWallClock ? t : t + MYT_OFFSET_MS);
   return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }

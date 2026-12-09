@@ -141,6 +141,28 @@ export function buildRecordsFetchXml(kind: GuardKind, opts: RecordsFetchOptions)
   );
 }
 
+/** The signature columns of a table (their images are only loaded for the Excel export). */
+export function signatureAttributes(kind: GuardKind): string[] {
+  return DEFS[kind].filter((d) => d.signature).map((d) => d.attribute);
+}
+
+/**
+ * Which of these rows have a value in one signature column: returns only ids,
+ * so Ada/Tiada can be shown without loading the images.
+ */
+export function buildSignaturePresenceFetchXml(kind: GuardKind, attribute: string, ids: string[]): string {
+  const t = TABLES[kind];
+  const values = ids.map((id) => `<value>${id}</value>`).join("");
+  return (
+    `<fetch count="${ids.length}">` +
+    `<entity name="${ENTITY[kind]}"><attribute name="${t.id}"/>` +
+    `<filter type="and">` +
+    `<condition attribute="${t.id}" operator="in">${values}</condition>` +
+    `<condition attribute="${attribute}" operator="not-null"/>` +
+    `</filter></entity></fetch>`
+  );
+}
+
 /** One Dataverse row as the labelled strings the page and the exports show. */
 export function mapRecord(kind: GuardKind, raw: Raw, includeSignatures = false): Record<string, string> {
   const row: Record<string, string> = {};

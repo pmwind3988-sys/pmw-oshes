@@ -256,10 +256,14 @@ The existing data is inconsistent and the page must not make it worse:
   independent) carries the Malaysia date.
 
 The user confirmed the raw Dataverse values are 8 h off from real time
-(2026-12-04). Decision: **write exit times in the same convention as that
-table's entry time** — contractor exit as Malaysia wall-clock-as-UTC, visitor time out
-as true UTC — so each record's in and out compare correctly. Display all times
-as Malaysia local. The conversion lives in one small helper with tests.
+(2026-12-04). Decision: **write exit times as true UTC for both tables**, the way
+Dataverse's own form already stores guards' exits, so the model-driven app and the
+existing records agree. Verified on a real record on 2026-12-09: entry
+`09:10:00Z` (wall clock), exit `01:16:00Z` (09:16 MYT). (An earlier version
+wrote contractor exits as wall clock; that showed existing exits 8 h early on the
+records screen and would have stored new ones 8 h late.) Display all times as
+Malaysia local: contractor entry as stored, every other time + 8 h. The conversion
+lives in one small helper with tests.
 
 ## Time window
 

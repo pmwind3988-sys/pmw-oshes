@@ -527,8 +527,8 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
   function exitClock(kind, at) {
     var t = new Date(at).getTime();
     if (isNaN(t)) return "";
-    // Contractor exit is stored as Malaysia wall-clock written as UTC; visitor as true UTC.
-    var d = new Date(kind === "contractor" ? t : t + MYT);
+    // Exit times are true UTC for both tables (as Dataverse's own form stores them).
+    var d = new Date(t + MYT);
     return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
   }
 
