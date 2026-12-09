@@ -119,7 +119,7 @@ describe("guard handler: records", () => {
   });
 
   function setup(member = true) {
-    const fetchXml = vi.fn(async (_set: string, _xml: string) => ({
+    const fetchXml = vi.fn(async (_set: string, _xml: string): Promise<{ value: Record<string, unknown>[]; total: number; moreRecords: boolean }> => ({
       value: [{ cr336_lokasi: 471810002, cr336_purposeofvisit: 471810007, createdon: "2026-12-04T01:00:00Z" }],
       total: 1284,
       moreRecords: true,
@@ -220,6 +220,49 @@ describe("guard handler: records", () => {
     // Signature exports are fetched 20 at a time to stay under the response size limit.
     expect((await call({ pageSize: "20", export: "1", includeSignatures: "1" })).status).toBe(200);
     expect((await call({ pageSize: "20" })).status).toBe(400);
+  });
+
+  it("shows Ada/Tiada from a light presence query, without loading the signature images", async () => {
+    const A = "00000000-0000-4000-8000-00000000000a";
+    const B = "00000000-0000-4000-8000-00000000000b";
+    const { call, fetchXml } = setup();
+    fetchXml.mockImplementation(async (_set: string, xml: string) => {
+      if (xml.includes('operator="not-null"')) {
+        // A has both signatures; B has the driver's only.
+        const ids = xml.includes('attribute="cr336_guardsign" operator="not-null"') ? [A] : [A, B];
+        return { value: ids.map((id) => ({ cr336_companyemployeedetails52edid: id })), total: ids.length, moreRecords: false };
+      }
+      return {
+        value: [A, B].map((id) => ({ cr336_companyemployeedetails52edid: id, createdon: "2026-12-04T01:00:00Z" })),
+        total: 2,
+        moreRecords: false,
+      };
+    });
+    const res = await call({});
+    const rows = (res.body as { rows: Record<string, string>[] }).rows;
+    expect(rows.map((r) => [r["Tandatangan Pemandu"], r["Tandatangan Pengawal"]])).toEqual([
+      ["Ada", "Ada"],
+      ["Ada", "Tiada"],
+    ]);
+    const main = fetchXml.mock.calls[0]![1];
+    expect(main).not.toContain("cr336_driversignature");
+    expect(main).not.toContain("cr336_guardsign");
+    // Presence queries name only the id and filter to this page's rows.
+    for (const [, xml] of fetchXml.mock.calls.slice(1)) {
+      expect(xml).toContain(`<value>${A}</value><value>${B}</value>`);
+      expect(xml).not.toMatch(/<attribute name="cr336_(driversignature|guardsign)"/);
+    }
+    expect(fetchXml).toHaveBeenCalledTimes(3);
+  });
+
+  it("skips the presence queries on an empty page and for full-signature exports", async () => {
+    const { call, fetchXml } = setup();
+    fetchXml.mockResolvedValueOnce({ value: [], total: 0, moreRecords: false });
+    await call({});
+    expect(fetchXml).toHaveBeenCalledTimes(1);
+    fetchXml.mockClear();
+    await call({ pageSize: "20", export: "1", includeSignatures: "1" });
+    expect(fetchXml).toHaveBeenCalledTimes(1);
   });
 
   it("never returns Dataverse error text", async () => {

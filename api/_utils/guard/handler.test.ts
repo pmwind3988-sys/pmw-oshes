@@ -230,15 +230,15 @@ describe("guard handler: guard section", () => {
 describe("guard handler: exit and undo", () => {
   const body = { kind: "contractor", id: ID, gate: "f3" };
 
-  it("writes a contractor exit as Malaysia wall-clock and returns it", async () => {
+  it("writes a contractor exit as true UTC (as Dataverse's own form does) and returns it", async () => {
     const { call, store } = setup();
     const res = await call({ action: "exit", body });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ at: "2026-12-04T15:50:00Z" });
+    expect(res.body).toEqual({ at: "2026-12-04T07:50:00Z" });
     expect(store.patch).toHaveBeenCalledWith(
       "contractor",
       ID,
-      { cr336_masakeluarkenderaan: "2026-12-04T15:50:00Z" },
+      { cr336_masakeluarkenderaan: "2026-12-04T07:50:00Z" },
       ETAG,
     );
   });
@@ -251,26 +251,26 @@ describe("guard handler: exit and undo", () => {
   });
 
   it("refuses a second exit with 409", async () => {
-    const { call, store } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:40:00Z" }));
+    const { call, store } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T07:40:00Z" }));
     expect((await call({ action: "exit", body })).status).toBe(409);
     expect(store.patch).not.toHaveBeenCalled();
   });
 
   it("undo within 120 s with the matching value writes null", async () => {
     // Dataverse returns the value without milliseconds; it must still match.
-    const { call, store } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:48:00Z" }));
-    const res = await call({ action: "undo-exit", body: { ...body, at: "2026-12-04T15:48:00.000Z" } });
+    const { call, store } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T07:48:00Z" }));
+    const res = await call({ action: "undo-exit", body: { ...body, at: "2026-12-04T07:48:00.000Z" } });
     expect(res.status).toBe(200);
     expect(store.patch).toHaveBeenCalledWith("contractor", ID, { cr336_masakeluarkenderaan: null }, ETAG);
   });
 
   it("undo refuses a different stored value or one older than 120 s", async () => {
-    const other = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:49:00Z" }));
-    expect((await other.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T15:48:00.000Z" } })).status).toBe(409);
-    const late = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:47:59Z" }));
-    expect((await late.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T15:47:59.000Z" } })).status).toBe(409);
+    const other = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T07:49:00Z" }));
+    expect((await other.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T07:48:00.000Z" } })).status).toBe(409);
+    const late = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T07:47:59Z" }));
+    expect((await late.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T07:47:59.000Z" } })).status).toBe(409);
     const cleared = setup(contractor());
-    expect((await cleared.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T15:48:00.000Z" } })).status).toBe(409);
+    expect((await cleared.call({ action: "undo-exit", body: { ...body, at: "2026-12-04T07:48:00.000Z" } })).status).toBe(409);
     for (const s of [other, late, cleared]) expect(s.store.patch).not.toHaveBeenCalled();
   });
 
@@ -291,7 +291,7 @@ describe("guard handler: exit and undo", () => {
   });
 
   it("undo needs a valid `at`", async () => {
-    const { call } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T15:48:00Z" }));
+    const { call } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T07:48:00Z" }));
     expect((await call({ action: "undo-exit", body })).status).toBe(400);
   });
 });

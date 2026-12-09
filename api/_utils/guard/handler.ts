@@ -9,7 +9,15 @@ import {
   sessionCookie,
   type createLoginBrake,
 } from "./session.js";
-import { mapRecord, mytRange, parsePaging, buildRecordsFetchXml, RECORD_COLUMNS } from "./records.js";
+import {
+  buildRecordsFetchXml,
+  buildSignaturePresenceFetchXml,
+  mapRecord,
+  mytRange,
+  parsePaging,
+  RECORD_COLUMNS,
+  signatureAttributes,
+} from "./records.js";
 import { GUARD_FILLED_COLUMN, type Detail, type GuardStore } from "./store.js";
 import { exitValueFor, realTimeOfExit } from "./time.js";
 
@@ -232,6 +240,24 @@ function supervisorGroups(): string[] {
     .filter(Boolean);
 }
 
+/**
+ * The page query leaves signature images out (too large), so ask which of these
+ * rows have one and mark them; mapRecord then shows Ada/Tiada.
+ */
+async function markSignatures(kind: GuardKind, rows: Record<string, unknown>[], dataverse: DataverseClient) {
+  const idKey = TABLES[kind].id;
+  const ids = rows.map((r) => r[idKey]).filter((v): v is string => typeof v === "string" && GUID.test(v));
+  if (ids.length === 0) return;
+  for (const attribute of signatureAttributes(kind)) {
+    const found = await dataverse.fetchXml<Record<string, unknown>>(
+      TABLES[kind].set,
+      buildSignaturePresenceFetchXml(kind, attribute, ids),
+    );
+    const has = new Set(found.value.map((r) => r[idKey]));
+    for (const r of rows) r[attribute] = has.has(r[idKey]) ? "ada" : "";
+  }
+}
+
 /** Supervisor records: signed in to the portal with Microsoft (no guard cookie), admin or auditor only. */
 async function records(req: GuardRequest, deps: GuardDeps): Promise<GuardResponse> {
   if (req.method !== "GET") return fail(405, "Kaedah tidak dibenarkan.");
@@ -255,6 +281,7 @@ async function records(req: GuardRequest, deps: GuardDeps): Promise<GuardRespons
     ...paging,
   });
   const result = await deps.dataverse.fetchXml<Record<string, unknown>>(TABLES[kind].set, xml);
+  if (!paging.includeSignatures) await markSignatures(kind, result.value, deps.dataverse);
   return {
     status: 200,
     body: {
