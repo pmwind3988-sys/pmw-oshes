@@ -11,6 +11,7 @@ import {
 } from "./_utils/workflowEmail.js";
 import { sendEmailTestRunDispatch } from "./_utils/sendEmailTestRun.js";
 import { redirectTestMessage } from "./_utils/testRun.js";
+import { resolveSubmitterCc } from "./_utils/submitterCc.js";
 
 /**
  * Accepts either a raw base64 string or a data: URI, because the browser's
@@ -196,7 +197,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const testRun = dispatch.kind === "redirect" ? dispatch.redirect : undefined;
 
     if (context) {
-      await deliverWorkflowEmail(token, message, { ...context, testRun });
+      // A layer-2 notice copies the submitter when the form has it switched on.
+      // Worked out here from the stored rows, so the signed-in sign-off (which
+      // sends through this route) copies them just as the server route does.
+      const cc = layerFacts
+        ? await resolveSubmitterCc(token, {
+          formTitle: layerFacts.formTitle,
+          layer: context.layer,
+          submittedBy: storedFields?.SubmittedBy,
+          recipients,
+        })
+        : [];
+      await deliverWorkflowEmail(token, cc.length ? { ...message, cc } : message, { ...context, testRun });
     } else {
       await sendGraphEmail(token, testRun ? redirectTestMessage(message, testRun) : message);
     }

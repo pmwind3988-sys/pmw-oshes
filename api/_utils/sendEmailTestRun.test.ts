@@ -13,6 +13,7 @@ import { sendEmailTestRunDispatch } from "./sendEmailTestRun.js";
 const graph = vi.hoisted(() => ({
   getGraphToken: vi.fn(async () => "tok"),
   queryListItemById: vi.fn(async (): Promise<{ id: string; fields: Record<string, unknown> } | null> => null),
+  queryMasterFormByTitle: vi.fn(async () => null),
 }));
 const mail = vi.hoisted(() => ({
   sendGraphEmail: vi.fn(async () => {}),

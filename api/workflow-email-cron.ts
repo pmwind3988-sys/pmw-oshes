@@ -16,6 +16,7 @@ import {
 import { REFERENCE_NO_FIELD } from "./_utils/referenceNumber.js";
 import { parseValidEmailList } from "./_utils/layerRecipients.js";
 import { testRunDispatchFor } from "./_utils/testRun.js";
+import { resolveSubmitterCc } from "./_utils/submitterCc.js";
 
 function scheduledRecipients(recipient: string): string | string[] {
   const parsed = parseValidEmailList(recipient);
@@ -108,6 +109,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           });
 
           try {
+            // Entries saved by the browser's sign-off carry no CC, so a layer-2
+            // entry without one asks the form's switch at send time.
+            const cc = entry.cc?.length
+              ? entry.cc
+              : await resolveSubmitterCc(token, {
+                formTitle,
+                layer: entry.layer,
+                submittedBy: item.fields.SubmittedBy,
+                recipients: scheduledRecipients(entry.recipient),
+              });
             await deliverWorkflowEmail(
               token,
               withCc(buildWorkflowActionEmail({
@@ -124,7 +135,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 authMode: entry.authMode,
                 referenceNo: String(item.fields[REFERENCE_NO_FIELD] || ""),
                 submittedAt: entry.submittedAt,
-              }), entry.cc),
+              }), cc),
               {
                 listTitle: formTitle,
                 responseItemId: item.id,
