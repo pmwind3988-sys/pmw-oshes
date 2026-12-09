@@ -25,6 +25,7 @@ import { createPortal } from "react-dom";
 import DOMPurify from "dompurify";
 import type { NativeChoice, NativeElement, NativeRateStep } from "./schema";
 import { formatNumber } from "./expression";
+import { formatIc, inferIdType, type IdType } from "./idDocument";
 import { isRememberable, matchSuggestions, useRememberedAnswers } from "./rememberedAnswers";
 
 export interface ControlProps {
@@ -38,6 +39,9 @@ export interface ControlProps {
   /** Companion `{name}-Comment` value, for "Other" free text. */
   otherValue?: string;
   onOtherChange?: (value: string) => void;
+  /** IC / passport mode of an `idDocument` question, held beside its answer. */
+  idType?: unknown;
+  onIdTypeChange?: (mode: IdType) => void;
 }
 
 const OTHER = "other";
@@ -153,11 +157,54 @@ function RememberedChips({ element, value, onChange, disabled }: ControlProps) {
 }
 
 export function TextControl(props: ControlProps) {
+  if (props.element.idDocument) return <IdDocumentInput {...props} />;
   return (
     <>
       <TextInput {...props} />
       <RememberedChips {...props} />
     </>
+  );
+}
+
+/** "IC / Passport No.": a mode switch inside the box; IC takes digits only, dashed as typed. */
+function IdDocumentInput({ element, value, onChange, disabled, invalid, controlId, idType, onIdTypeChange }: ControlProps) {
+  const text = value === null || value === undefined ? "" : String(value);
+  const mode = inferIdType(text, idType);
+  const choose = (next: IdType) => {
+    if (next === mode) return;
+    onIdTypeChange?.(next);
+    onChange("");
+  };
+  return (
+    <div className="nf-affix nf-iddoc" data-invalid={invalid}>
+      <span className="nf-iddoc-modes" role="group" aria-label="Document type">
+        {(["ic", "passport"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            className="nf-iddoc-mode"
+            aria-pressed={mode === m}
+            disabled={disabled}
+            onClick={() => choose(m)}
+          >
+            {m === "ic" ? "IC" : "Passport"}
+          </button>
+        ))}
+      </span>
+      <input
+        id={controlId}
+        className="nf-input"
+        type="text"
+        value={text}
+        disabled={disabled}
+        data-invalid={invalid}
+        inputMode={mode === "ic" ? "numeric" : "text"}
+        autoComplete="off"
+        placeholder={mode === "ic" ? "900101-14-5678" : "Passport number"}
+        maxLength={mode === "ic" ? 14 : element.maxLength > 0 ? element.maxLength : 50}
+        onChange={(e) => onChange(mode === "ic" ? formatIc(e.target.value) : e.target.value.toUpperCase())}
+      />
+    </div>
   );
 }
 

@@ -18,6 +18,7 @@
  * document.
  */
 
+import { ID_TYPE_SUFFIX } from "./idDocument";
 import { useEffect, useId, useMemo, useState } from "react";
 import type { NativeElement } from "./schema";
 import type { NativeFormRuntime } from "./useNativeForm";
@@ -126,6 +127,7 @@ function FieldBlock({ element, runtime, depth, scope }: BlockProps) {
   const error = scope ? "" : (runtime.errors[element.name] ?? "");
   const value = scope ? scope.read(element.name) : runtime.getValue(element.name);
   const otherKey = `${element.name}${COMMENT_SUFFIX}`;
+  const idTypeKey = `${element.name}${ID_TYPE_SUFFIX}`;
 
   const setValue = (next: unknown) => {
     if (scope) scope.write(element.name, next);
@@ -156,6 +158,11 @@ function FieldBlock({ element, runtime, depth, scope }: BlockProps) {
         onOtherChange={(text) => {
           if (scope) scope.write(otherKey, text);
           else runtime.setValue(otherKey, text);
+        }}
+        idType={scope ? scope.read(idTypeKey) : runtime.getValue(idTypeKey)}
+        onIdTypeChange={(mode) => {
+          if (scope) scope.write(idTypeKey, mode);
+          else runtime.setValue(idTypeKey, mode);
         }}
       />
       {note && !scope && (

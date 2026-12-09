@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseForm, type NativeElement } from "./schema";
 import { checkAnswer } from "./useNativeForm";
+import { formatIc, icProblem, inferIdType } from "./idDocument";
 
 /** Parse one published question, so the tests run against the real element shape. */
 function question(raw: Record<string, unknown>): NativeElement {
@@ -182,5 +183,32 @@ describe("checkAnswer — a date bound is honoured, not quietly dropped", () => 
     const q = dateField();
 
     expect(checkAnswer(q, "2099-01-01", "full")).toBe("");
+  });
+});
+
+describe("IC / Passport No.", () => {
+  const form = parseForm({ pages: [{ elements: [{ type: "text", name: "ICPassport", title: "IC / Passport No.", isRequired: true }] }] });
+  const q = form.byName.get("ICPassport")!;
+
+  it("is recognised from the title", () => expect(q.idDocument).toBe(true));
+  it("formats IC digits as typed", () => {
+    expect(formatIc("9203a14x0")).toBe("920314-0");
+    expect(formatIc("920314085521999")).toBe("920314-08-5521");
+  });
+  it("rejects nonsense in IC mode", () => {
+    expect(checkAnswer(q, "hello", "full", "ic")).not.toBe("");
+    expect(checkAnswer(q, "921340-08-5521", "full", "ic")).toMatch(/birth date/);
+    expect(checkAnswer(q, "920314-00-5521", "full", "ic")).toMatch(/place-of-birth/);
+    expect(checkAnswer(q, "920314-08-5521", "full", "ic")).toBe("");
+    expect(icProblem("000229-14-1234")).toBe("");
+  });
+  it("accepts free text in passport mode, still required", () => {
+    expect(checkAnswer(q, "08123456", "full", "passport")).toBe("");
+    expect(checkAnswer(q, "", "full", "passport")).not.toBe("");
+  });
+  it("infers the mode for answers saved without one", () => {
+    expect(inferIdType("")).toBe("ic");
+    expect(inferIdType("920314085521")).toBe("ic");
+    expect(inferIdType("A1234567")).toBe("passport");
   });
 });

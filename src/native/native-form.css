@@ -428,6 +428,47 @@
   color: var(--nf-ink-soft);
 }
 
+/* IC / Passport No.: the mode switch sits inside the box, at its start. */
+/* The switch would cover an inset ring, so the error ring sits just outside. */
+.nf-iddoc[data-invalid="true"] {
+  box-shadow: 0 0 0 1.5px var(--nf-danger);
+}
+
+.nf-iddoc-modes {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--nf-sunken);
+}
+
+.nf-iddoc-mode {
+  border: none;
+  border-radius: var(--nf-radius-sm);
+  padding: 0 10px;
+  background: transparent;
+  color: var(--nf-ink-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nf-iddoc-mode[aria-pressed="true"] {
+  background: var(--nf-tonal);
+  color: var(--nf-tonal-ink);
+}
+
+.nf-iddoc-mode:focus-visible {
+  outline: none;
+  box-shadow: var(--nf-ring);
+}
+
+.nf-iddoc-mode:disabled {
+  cursor: default;
+}
+
 /* Read-only computed values are not inputs and should not look like one —
    nobody should tab into a formula result hoping to type. */
 .nf-readout {

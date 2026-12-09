@@ -681,7 +681,7 @@ function mapFieldToSurveyJs(field: FormBuilderField): FormBuilderField {
     case "consent":
       return { ...field, type: "boolean" };
     case "nric":
-      return { ...field, type: "text" };
+      return { ...field, type: "text", idDocument: true } as unknown as FormBuilderField;
     case "jsoneditor":
       return { ...field, type: "comment" };
     case "hierarchy":

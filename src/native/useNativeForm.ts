@@ -21,6 +21,7 @@
  *   becomes unsubmittable for the people the condition excludes.
  */
 
+import { ID_TYPE_SUFFIX, icProblem, inferIdType } from "./idDocument";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NativeElement, NativeForm, NativePage } from "./schema";
 import { evaluateCondition, evaluateFormula, referencedFields, type ValueBag } from "./expression";
@@ -178,7 +179,7 @@ export interface NativeFormOptions {
 export type CheckStage = "live" | "full";
 
 /** One answer's error message, or "" when it passes. */
-export function checkAnswer(q: NativeElement, value: unknown, stage: CheckStage = "full"): string {
+export function checkAnswer(q: NativeElement, value: unknown, stage: CheckStage = "full", idType?: unknown): string {
   const full = stage === "full";
 
   if (q.required && isBlank(value)) {
@@ -209,6 +210,12 @@ export function checkAnswer(q: NativeElement, value: unknown, stage: CheckStage 
       if (q.minDate && day < q.minDate) return `Choose ${q.minDate} or later.`;
       if (q.maxDate && day > q.maxDate) return `Choose ${q.maxDate} or earlier.`;
     }
+  }
+
+  // IC mode only accepts a real Malaysian IC; passport mode is free text.
+  if (full && q.idDocument && typeof value === "string" && inferIdType(value, idType) === "ic") {
+    const problem = icProblem(value);
+    if (problem) return problem;
   }
 
   if (q.inputType === "number" || q.kind === "slider") {
@@ -338,9 +345,14 @@ export function useNativeForm(form: NativeForm, seed?: Seed, options: NativeForm
   const merged = useMemo(() => ({ ...values, ...computed }), [values, computed]);
 
   const checkOne = useCallback(
-    (q: NativeElement, bag: ValueBag, stage: CheckStage = "full"): string => checkAnswer(q, bag[q.name], stage),
+    (q: NativeElement, bag: ValueBag, stage: CheckStage = "full"): string =>
+      checkAnswer(q, bag[q.name], stage, bag[`${q.name}${ID_TYPE_SUFFIX}`]),
     [],
   );
+
+  // The IC / passport mode sits beside the answer; the live check reads it here.
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
 
   const setValue = useCallback(
     (name: string, value: unknown) => {
@@ -353,7 +365,9 @@ export function useNativeForm(form: NativeForm, seed?: Seed, options: NativeForm
         // vanishing at the first character and returning at submit. A clean one
         // gets the live rules only.
         const stage = name in prev ? "full" : "live";
-        const message = question ? checkOne(question, { [name]: value }, stage) : "";
+        const message = question
+          ? checkOne(question, { [`${name}${ID_TYPE_SUFFIX}`]: valuesRef.current[`${name}${ID_TYPE_SUFFIX}`], [name]: value }, stage)
+          : "";
         if (message === (prev[name] ?? "")) return prev;
         const next = { ...prev };
         if (message) next[name] = message;

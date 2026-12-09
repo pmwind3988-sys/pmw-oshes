@@ -46,6 +46,12 @@ export const DEMO_FORM: Record<string, unknown> = {
               placeholder: "PMW-0000",
             },
             {
+              type: "text",
+              name: "icPassport",
+              title: "IC / Passport No.",
+              isRequired: true,
+            },
+            {
               type: "dropdown",
               name: "department",
               title: "Department",

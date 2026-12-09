@@ -1,3 +1,4 @@
+import { looksLikeIdDocumentTitle } from "./idDocument";
 /**
  * Published SurveyJSON → the engine's own element model.
  *
@@ -92,6 +93,12 @@ export interface NativeElement {
   inline: boolean;
 
   inputType: NativeInputType;
+  /**
+   * An "IC / Passport No." answer: IC mode (default) takes only a valid
+   * Malaysian IC, passport mode is free text. Set by the builder's NRIC type
+   * (`idDocument: true`) or recognised from a title naming both documents.
+   */
+  idDocument: boolean;
   placeholder: string;
   rows: number;
   maxLength: number;
@@ -455,6 +462,10 @@ function toElement(raw: Raw, parentId: string, index: number): NativeElement {
     inline: raw.startWithNewLine === false,
 
     inputType: toInputType(raw),
+    idDocument:
+      kind === "text" &&
+      toInputType(raw) === "text" &&
+      (bool(raw.idDocument) || type === "nric" || looksLikeIdDocumentTitle(str(raw.title, name))),
     autocapitalize: toAutocapitalize(raw),
     placeholder: str(raw.placeholder ?? raw.placeHolder),
     rows: num(raw.rows, 4),
