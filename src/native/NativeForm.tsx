@@ -21,6 +21,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import type { NativeElement } from "./schema";
 import type { NativeFormRuntime } from "./useNativeForm";
+import { useFieldNote } from "./fieldNotes";
 import {
   BooleanControl,
   FileControl,
@@ -113,6 +114,7 @@ function FieldBlock({ element, runtime, depth, scope }: BlockProps) {
   const reactId = useId();
   const controlId = `nf-${reactId}`;
   const state = runtime.stateOf(element);
+  const note = useFieldNote(element.name);
 
   if (!state.visible) return null;
 
@@ -156,6 +158,11 @@ function FieldBlock({ element, runtime, depth, scope }: BlockProps) {
           else runtime.setValue(otherKey, text);
         }}
       />
+      {note && !scope && (
+        <p className="nf-note" aria-live="polite">
+          {note}
+        </p>
+      )}
       {error && (
         <p className="nf-error" role="alert">
           <ErrorGlyph />
