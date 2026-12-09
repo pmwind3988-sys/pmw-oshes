@@ -1,18 +1,25 @@
 /**
- * Factory addresses — the letterhead address follows the factory a form is for.
+ * Factory addresses — the letterhead address follows the location a form is for.
  *
- * Each factory (the answer to a form's Company choice, e.g. on the Permit To
- * Work) can have its own address. Admins keep the list in Manage > Factory
- * addresses; it lives in its own SharePoint list so every form and every PDF
- * reads the same book. A submission whose Company answer has no address saved
- * keeps the deployment's default letterhead address.
+ * Each form can name its "location question" (on the Permit To Work: the
+ * Location question, answered F1, F2, F3…), and each of that question's choices
+ * can have its own address. Admins set both in Manage > Factory addresses. The
+ * addresses live in their own SharePoint list, keyed by the location's name, so
+ * every form that offers "F1" prints F1's address. The question picked per form
+ * is kept on the form's Master Form row (`FactoryField`), which the builder
+ * never writes. A form with no location question falls back to its Company
+ * answer; a location with no address keeps the default letterhead address.
  */
 import { COMPANY, addressLines, type CompanyProfile } from "../config/company";
 import { getSelectedCompany } from "./companySelection";
+import { createResponseKeyResolver } from "./responseKeys";
 import type { PdfFormData } from "./FormPdfDocument";
 
 export const FACTORY_ADDRESS_LIST = "Factory Addresses";
 export const FACTORY_ADDRESS_COLUMN = "Address";
+/** On the Master Form row: the name of the question whose answer picks the location. */
+export const FACTORY_FIELD_COLUMN = "FactoryField";
+export const MASTER_FORM_LIST = "Master Form";
 
 /** Factory name (normalised) → address lines. */
 export type FactoryAddressBook = Map<string, string[]>;
@@ -116,13 +123,113 @@ export async function loadFactoryAddressBook(token: string): Promise<FactoryAddr
   }
 }
 
+type Element = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Element {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function eachQuestion(surveyJson: unknown, visit: (element: Element) => void): void {
+  const root = isRecord(surveyJson) && isRecord(surveyJson.surveyJson) ? surveyJson.surveyJson : surveyJson;
+  const walk = (elements: unknown) => {
+    if (!Array.isArray(elements)) return;
+    for (const element of elements) {
+      if (!isRecord(element)) continue;
+      visit(element);
+      walk(element.elements);
+    }
+  };
+  for (const page of isRecord(root) && Array.isArray(root.pages) ? root.pages : []) {
+    if (isRecord(page)) walk(page.elements);
+  }
+}
+
+/** A choice as `{ value, text }`, whichever way the form wrote it. */
+function choiceParts(choice: unknown): { value: string; text: string } | null {
+  if (typeof choice === "string" || typeof choice === "number") {
+    const text = String(choice).trim();
+    return text ? { value: text, text } : null;
+  }
+  if (!isRecord(choice)) return null;
+  const value = String(choice.value ?? choice.text ?? "").trim();
+  const text = String(choice.text ?? choice.value ?? "").trim();
+  return value || text ? { value: value || text, text: text || value } : null;
+}
+
+export interface ChoiceQuestion {
+  name: string;
+  title: string;
+  /** The names the form shows for each choice, e.g. F1, F2, F3. */
+  choices: string[];
+}
+
+/** Every question in a form that offers a fixed list of choices: the ones that can pick a location. */
+export function choiceQuestions(surveyJson: unknown): ChoiceQuestion[] {
+  const out: ChoiceQuestion[] = [];
+  eachQuestion(surveyJson, (element) => {
+    const name = typeof element.name === "string" ? element.name : "";
+    if (!name || !Array.isArray(element.choices)) return;
+    const choices = element.choices
+      .map(choiceParts)
+      .filter((choice): choice is { value: string; text: string } => choice !== null)
+      .map((choice) => choice.text);
+    if (choices.length === 0) return;
+    const title = typeof element.title === "string" && element.title.trim() ? element.title.trim() : name;
+    out.push({ name, title, choices });
+  });
+  return out;
+}
+
+/** The location a submission picked on `field`, as the form names it (F1, not its stored value). */
+export function pickedLocation(
+  surveyJson: unknown,
+  responseData: Record<string, unknown> | null | undefined,
+  field: string,
+): string {
+  if (!field || !responseData) return "";
+  const key = createResponseKeyResolver(responseData)(field);
+  const raw = key ? responseData[key] : undefined;
+  const answer = Array.isArray(raw) ? raw[0] : raw;
+  const value = typeof answer === "string" || typeof answer === "number" ? String(answer).trim() : "";
+  if (!value) return "";
+  let text = value;
+  eachQuestion(surveyJson, (element) => {
+    if (element.name !== field || !Array.isArray(element.choices)) return;
+    for (const choice of element.choices) {
+      const parts = choiceParts(choice);
+      if (parts && (parts.value === value || parts.text === value)) text = parts.text;
+    }
+  });
+  return text;
+}
+
+/** Which question picks the location on `listTitle`, from its Master Form row. Unset or unreadable → "". */
+export async function loadFactoryField(token: string, listTitle: string): Promise<string> {
+  if (!listTitle) return "";
+  try {
+    const { spGet } = await import("./formBuilderSP");
+    const site = (import.meta.env.VITE_SP_SITE_URL || "").replace(/\/$/, "");
+    const filter = encodeURIComponent(`Title eq '${listTitle.replace(/'/g, "''")}'`);
+    const url = `${site}/_api/web/lists/getbytitle('${encodeURIComponent(MASTER_FORM_LIST)}')/items`
+      + `?$filter=${filter}&$select=${FACTORY_FIELD_COLUMN}&$top=1`;
+    const body = (await spGet(token, url)) as { value?: Record<string, unknown>[] };
+    const field = body.value?.[0]?.[FACTORY_FIELD_COLUMN];
+    return typeof field === "string" ? field.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
 /**
- * Point the PDF's letterhead at the submission's factory address. Best effort:
- * if the book cannot be read the document keeps the default address.
+ * Point the PDF's letterhead at the address of the location the submission
+ * picked: the form's location question, else its Company answer. Best effort:
+ * if anything cannot be read the document keeps the default address.
  */
-export async function applyFactoryAddress(token: string, data: PdfFormData): Promise<void> {
-  const factory = getSelectedCompany(data.responseData, data.surveyJson);
-  if (!factory) return;
+export async function applyFactoryAddress(token: string, data: PdfFormData, listTitle: string): Promise<void> {
+  const field = await loadFactoryField(token, listTitle);
+  const location = (field && pickedLocation(data.surveyJson, data.responseData, field))
+    || getSelectedCompany(data.responseData, data.surveyJson);
+  if (!location) return;
   const book = await loadFactoryAddressBook(token);
-  data.company = profileForFactory(data.company ?? COMPANY, factory, book);
+  data.company = profileForFactory(data.company ?? COMPANY, location, book);
 }

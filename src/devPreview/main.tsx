@@ -80,6 +80,18 @@ function Harness() {
     setManageView,
     // Pages that read a SharePoint list see an empty one; nothing is ever saved.
     spClient: { acquireToken: async () => "", queryList: async () => [] } as unknown as SharePointClient,
+    // The Permit To Work's location question, so Manage > Factory addresses has locations to show.
+    surveyJsonByForm: {
+      "Permit To Work": {
+        pages: [{
+          name: "page1",
+          elements: [
+            { type: "dropdown", name: "Location", title: "Location", choices: ["F1", "F2", "F3", "F4", "F5"] },
+            { type: "radiogroup", name: "RiskLevel", title: "Risk level", choices: ["Low", "Medium", "High"] },
+          ],
+        }],
+      },
+    },
     focusForm: null,
     prefs,
     setPrefs,
