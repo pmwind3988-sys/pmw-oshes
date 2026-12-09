@@ -103,10 +103,17 @@ export async function restrictFactoryAddressList(token: string, adminGroup: stri
   await spPost(token, `${list}/breakroleinheritance(copyRoleAssignments=false,clearSubscopes=true)`, {});
   const grant = (principal: number, role: number) =>
     spPost(token, `${list}/roleassignments/addroleassignment(principalid=${principal},roledefid=${role})`, {});
-  await grant(admins, FULL_CONTROL_ROLE_ID);
-  if (owners) await grant(owners, FULL_CONTROL_ROLE_ID);
-  if (members && members !== admins) await grant(members, READ_ROLE_ID);
-  if (visitors && visitors !== admins) await grant(visitors, READ_ROLE_ID);
+  try {
+    await grant(admins, FULL_CONTROL_ROLE_ID);
+    if (owners && owners !== admins) await grant(owners, FULL_CONTROL_ROLE_ID);
+    if (members && members !== admins) await grant(members, READ_ROLE_ID);
+    if (visitors && visitors !== admins) await grant(visitors, READ_ROLE_ID);
+  } catch (error) {
+    // Half done would leave a list nobody can read, so every PDF would lose its
+    // address. Put the site's permissions back before reporting the failure.
+    await spPost(token, `${list}/resetroleinheritance`, {}).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** Read the address book with a SharePoint token. Missing list or no access → empty book. */

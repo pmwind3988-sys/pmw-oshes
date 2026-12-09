@@ -130,12 +130,14 @@ export default function FactoryAddressesSection() {
         description: "Letterhead address per location (F1, F2…), printed on the form PDFs",
         columns: [{ n: FACTORY_ADDRESS_COLUMN, k: SP_FIELD_KIND.note, ml: true }],
       });
-      // Admins edit, everyone else only reads. Never save into a list anyone could edit.
+      // Admins edit, everyone else only reads. Changing a list's permissions
+      // needs Full Control, which the app's sign-in does not carry, so this is
+      // best effort: the page itself is admin-only either way, and a site owner
+      // can lock the list in SharePoint once by hand.
       try {
         await restrictFactoryAddressList(token, OSHES_APP.adminGroup);
-      } catch {
-        toast("Could not limit the address list to admins, so nothing was saved. Ask a site owner to check the OSHES admin group.");
-        return;
+      } catch (error) {
+        console.warn("Factory Addresses list left with the site's permissions:", error);
       }
       const filter = `Title eq '${escapeOData(name)}'`;
       if (address.trim()) {
