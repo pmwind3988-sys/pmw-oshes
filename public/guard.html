@@ -547,15 +547,24 @@ table.kv{border-collapse:collapse;width:100%}
   });
 
   /* ---------- time helpers ---------- */
-  function nowMyt() {
-    var d = new Date(Date.now() + MYT);
-    return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
+  // Every time on the page is shown as 12-hour clock: 9:05 AM, 12:30 PM.
+  function ampm(h, min) {
+    return ((h % 12) || 12) + ":" + pad2(min) + " " + (h < 12 ? "AM" : "PM");
   }
-  // "DD/MM/YYYY HH:mm" -> "HH:mm" today, else "DD/MM HH:mm".
+  function clockOf(d) { return ampm(d.getUTCHours(), d.getUTCMinutes()); }
+  function nowMyt() { return clockOf(new Date(Date.now() + MYT)); }
+  var STAMP = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/;
+  // Server "DD/MM/YYYY HH:mm" -> "DD/MM/YYYY 9:05 AM".
+  function fullTime(full) {
+    var m = STAMP.exec(str(full));
+    return m ? m[1] + "/" + m[2] + "/" + m[3] + " " + ampm(+m[4], +m[5]) : str(full);
+  }
+  // Server "DD/MM/YYYY HH:mm" -> "9:05 AM" today, else "DD/MM 9:05 AM".
   function shortTime(full) {
-    var m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2})$/.exec(str(full));
+    var m = STAMP.exec(str(full));
     if (!m) return str(full);
-    return m[3] + "-" + m[2] + "-" + m[1] === todayMyt() ? m[4] : m[1] + "/" + m[2] + " " + m[4];
+    var t = ampm(+m[4], +m[5]);
+    return m[3] + "-" + m[2] + "-" + m[1] === todayMyt() ? t : m[1] + "/" + m[2] + " " + t;
   }
 
   /* ---------- home ---------- */
@@ -786,8 +795,8 @@ table.kv{border-collapse:collapse;width:100%}
     if (c) cols.push({ h: "Pemandu", l: "Pemandu", cell: function (row) { return str(row.name) || "—"; } });
     cols.push({ h: "Syarikat · Tujuan", cls: "muted", cell: function (row) { return str(row.subtitle); } });
     if (sec === "all") {
-      cols.push({ h: "Masuk", l: "Masuk", cls: "c-time", cell: function (row) { return str(row.entry) || "—"; } });
-      cols.push({ h: "Keluar", l: "Keluar", cls: "c-time", cell: function (row) { return str(row.exit) || "—"; } });
+      cols.push({ h: "Masuk", l: "Masuk", cls: "c-time", cell: function (row) { return fullTime(row.entry) || "—"; } });
+      cols.push({ h: "Keluar", l: "Keluar", cls: "c-time", cell: function (row) { return fullTime(row.exit) || "—"; } });
       cols.push({ h: "No pas", l: "No pas", cell: function (row) { return str(row.pass) || "—"; } });
       cols.push({ h: "Status", cls: "c-act", cell: function (row) { return mk("span", "st " + row.status, STATUS[row.status] || ""); } });
     } else {
@@ -937,8 +946,7 @@ table.kv{border-collapse:collapse;width:100%}
     var t = new Date(at).getTime();
     if (isNaN(t)) return "";
     // Exit times are true UTC for both tables (as Dataverse's own form stores them).
-    var d = new Date(t + MYT);
-    return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
+    return clockOf(new Date(t + MYT));
   }
 
   // Drop older list responses still on their way: they could bring an exited row back.
@@ -1027,7 +1035,7 @@ table.kv{border-collapse:collapse;width:100%}
     var t = new Date(stored).getTime();
     if (!stored || isNaN(t)) return "";
     var d = new Date(wallClock ? t : t + MYT);
-    return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear() + ", " + pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
+    return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear() + ", " + clockOf(d);
   }
 
   // Android back / browser back returns from a record to the list.
