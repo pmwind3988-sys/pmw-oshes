@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pdf } from "@react-pdf/renderer";
 import { inflateSync } from "node:zlib";
-import type { PdfFormData } from "./FormPdfDocument";
+import type { PdfFormData } from "./pdfTypes";
 import FormPdfDocumentSoft from "./FormPdfDocumentSoft";
 
 /** A 4x2 PNG: the logo and signature ratio the layout must preserve. */
@@ -477,5 +477,34 @@ describe("the location's address under the Location answer", () => {
       locationNote: { field: "SomeOtherQuestion", lines: ["Lot 9, Jalan Kilang Dua,"] },
     })));
     expect(text).not.toContain("LOT 9, JALAN KILANG DUA,");
+  });
+});
+
+describe("what a layer's signer signed under", () => {
+  const acknowledgement = "Pengakuan Pelaksana Kerja\nAcknowledgement of work performer\n\n1. Saya akan memastikan semua kerja dijalankan dengan cara yang selamat dan terkawal.\nI will ensure that all work is carried out in a safe and controlled manner.";
+  const layer = (description?: string) => ({
+    layerNumber: 2,
+    type: "evaluation" as const,
+    status: "Completed",
+    email: "performer@example.com",
+    signedAt: "2026-08-18T10:00:00",
+    layerTitle: "WORK PERFORMER ACKNOWLEDGEMENT",
+    evaluationFields: { WORK_PERFORMER_NAME: "Ali", workPerformerSignature: WIDE_PNG },
+    evaluationSurveyElements: [
+      { type: "text", name: "WORK_PERFORMER_NAME", title: "Work Performer Name", description: "As on IC" },
+      { type: "signaturepad", name: "workPerformerSignature", title: "Work Performer Signature", ...(description ? { description } : {}) },
+    ],
+  });
+
+  it("prints the signature field's statement on that layer's card", async () => {
+    const text = flatText(await renderPdf(baseData({ layerResults: [layer(acknowledgement)] })));
+    expect(text).toContain("PENGAKUAN PELAKSANA KERJA");
+    expect(text).toContain("I WILL ENSURE THAT ALL WORK IS CARRIED OUT IN A SAFE AND CONTROLLED MANNER.");
+    expect(text).not.toContain("AS ON IC");
+  });
+
+  it("adds nothing when the signature has no statement", async () => {
+    const text = flatText(await renderPdf(baseData({ layerResults: [layer()] })));
+    expect(text).not.toContain("PENGAKUAN");
   });
 });

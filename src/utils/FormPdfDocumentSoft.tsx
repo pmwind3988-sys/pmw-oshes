@@ -20,7 +20,8 @@ import { signOffLabel, signOffName, signOffPosition, signOffVerdictFromStatus } 
 import { absoluteAttachmentUrl, attachmentName, attachmentUrls, collectRecordAttachments, isFileQuestionType } from "./fileAttachments";
 import type { DocumentControlHeader } from "../types";
 import type { ReactNode } from "react";
-import type { PdfFormData, PdfLayerResult } from "./FormPdfDocument";
+import type { PdfFormData, PdfLayerResult } from "./pdfTypes";
+import { signStatementsFor } from "./pdfSignStatements";
 
 // ── Colours ───────────────────────────────────────────────────────────────
 
@@ -182,6 +183,9 @@ const S = StyleSheet.create({
   cardHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 },
   cardRole: { fontSize: 7.5, fontWeight: "bold", color: T.muted, width: "58%", lineHeight: 1.3 },
   cardSub: { fontSize: 7, color: T.muted, marginBottom: 6 },
+  // What the signer signed under (a signature field's description), printed
+  // above the ink so the paper record carries the acknowledgement itself.
+  signStatement: { fontSize: 7, color: T.ink, lineHeight: 1.4, marginBottom: 8 },
   cardEvalHead: { fontSize: 7, fontWeight: "bold", color: T.muted, marginTop: 8, marginBottom: 3 },
   evalCard: { backgroundColor: T.white, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 6, marginTop: 8 },
   evalRow: { paddingVertical: 4, borderBottomWidth: 0.5, borderBottomColor: T.divider },
@@ -804,6 +808,9 @@ function SignCard({ role, pill, index, children }: { role: string; pill: ReactNo
   );
 }
 
+/** A signed statement wraps at spaces only: "men-gaku" mid-word reads as a misprint. */
+const keepWholeWords = (word: string): string[] => [word];
+
 function LayerCard({ layer, index, showSignature, showEvaluationDetails, includeEmptyEvaluationFields }: {
   layer: PdfLayerResult;
   index: number;
@@ -830,9 +837,13 @@ function LayerCard({ layer, index, showSignature, showEvaluationDetails, include
   const drawWell = showSignature && (ink !== "" || includeEmptyEvaluationFields);
   const caption = `${person || (layer.type === "evaluation" ? "Evaluator" : "Approver")} · ${fmtDate(layer.signedAt)}`;
   const role = `Layer ${layer.layerNumber} · ${layer.type === "evaluation" ? "Evaluation" : "Approval"}`;
+  const signStatements = layer.type === "evaluation" ? signStatementsFor(layer.evaluationSurveyElements) : [];
 
   return (
     <SignCard role={role} index={index} pill={<Pill label={status.label} tone={status.tone} />}>
+      {signStatements.map((statement, statementIndex) => (
+        <Text key={statementIndex} style={S.signStatement} hyphenationCallback={keepWholeWords}>{statement}</Text>
+      ))}
       {drawWell ? (
         <View style={S.well}>
           {ink && isEmbeddableImage(ink)

@@ -3,7 +3,7 @@
  * the response item, and opens in a new tab for viewing.
  */
 import { pdf } from "@react-pdf/renderer";
-import FormPdfDocument, { type PdfFormData, type PdfLayerResult } from "./FormPdfDocument";
+import type { PdfFormData, PdfLayerResult } from "./pdfTypes";
 import { uploadFormPdf, deleteFormPdf, spPatch, ensurePdfUrlColumn, readMatrixChildItems } from "./formBuilderSP";
 import type { MatrixColumnDef } from "./formBuilderSP";
 import {
@@ -19,7 +19,7 @@ import {
   sniffRiffWebp,
 } from "./sharepointImageData";
 import { isRecord } from "./pdfImageSources";
-import { DEFAULT_PDF_STYLE, pdfDocumentFor, preparePdfStyle, type PdfStyle } from "./pdfStyle";
+import { loadPdfDocument, preparePdf } from "./pdfStyle";
 import { fileAnswerKeys } from "./fileAttachments";
 import { layerNumberFromValue, layerSequenceFromConfig } from "./layerSequence";
 
@@ -227,7 +227,7 @@ export async function generateAndStorePdf(
   listTitle: string,
   responseItemId: number,
   data: PdfFormData,
-  options: { replaceExistingPdfUrl?: string; onGeneratedBlob?: (blob: Blob) => void | Promise<void>; style?: PdfStyle } = {},
+  options: { replaceExistingPdfUrl?: string; onGeneratedBlob?: (blob: Blob) => void | Promise<void> } = {},
 ): Promise<string> {
   // ── Inject matrix child rows ──────────────────────────────────────────
   // For dynamicmatrix/tableinput fields, read child list rows and attach
@@ -266,10 +266,8 @@ export async function generateAndStorePdf(
   // The letterhead carries the address of the factory this submission is for.
   const { applyFactoryAddress } = await import("./factoryAddresses");
   await applyFactoryAddress(token, data, listTitle);
-  // The default design unless an administrator picked the other one for this rebuild.
-  const style = options.style ?? DEFAULT_PDF_STYLE;
-  await preparePdfStyle(data, style);
-  const renderDocument = style === "classic" ? FormPdfDocument : await pdfDocumentFor(style);
+  await preparePdf(data);
+  const renderDocument = await loadPdfDocument();
 
   const blob = await Promise.race([
     pdf(renderDocument(data)).toBlob(),

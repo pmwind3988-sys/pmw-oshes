@@ -22,7 +22,8 @@
 | Dashboard backgrounds | `dashboardBackgrounds.ts` | Predefined background gradient/image definitions + CSS variable binding |
 | Dashboard background API | `dashboardBackgroundService.ts` | Frontend fetch wrapper for `/api/dashboard-background` |
 | PDF generation | `generateFormPdf.ts` | Client-side PDF creation via `@react-pdf/renderer`, uploads to SharePoint, opens in new tab. `hydratePdfImages()` pulls every picture in through `sharepointImageData.ts` |
-| PDF document template | `FormPdfDocument.tsx` | React-PDF document component for form response PDF. Letterhead + numbered data table + per-layer signature cards |
+| PDF document template | `FormPdfDocumentSoft.tsx` | The one PDF layout (the classic `FormPdfDocument.tsx` was removed): summary card, journey strip, sign-off cards, page footers, QR to the live record. Data shape in `pdfTypes.ts`; loaded through `pdfStyle.ts` `loadPdfDocument()` |
+| What a signer signed under | `pdfSignStatements.ts` | `signStatementsFor()` — a signature field's description (the PTW layer 2 acknowledgement) printed on that layer's card, wrapped at spaces only |
 | PDF chain progress | `pdfLayerProgress.ts` | `isAwaitingLayer()`, `chainProgress()` — which layers have been decided, and what an unfinished document says about itself |
 | Portal PDF (drawer) | `portalPdf.ts` | `recordLayerResults()` / `downloadRecordPdf()` / `regenerateRecordPdf()` — the copy rendered from a `PortalRecord`, and the rebuild that replaces the stored one. `downloadRecordPdfWithAttachments()` / `downloadStoredPdfWithAttachments()` add the attached files after the record (admins only in the UI) |
 | Attachments (file questions) | `fileAttachments.ts` | `collectRecordAttachments()`, `attachmentUrls()`, `uniqueUploadFileName()` — which answers are files, what each is called, and the stamped name every upload gets so two files of one name never overwrite each other. The PDF prints file answers as links, so `hydratePdfImages()` leaves them as addresses |
@@ -67,7 +68,7 @@ Builder path:
 - **OData**: `odata=nometadata` — responses use `data.value` not `data.d.results`
 
 ## What the printed page may claim
-`FormPdfDocument.tsx` is a record that gets filed and shown to auditors, so every mark on it
+`FormPdfDocumentSoft.tsx` is a record that gets filed and shown to auditors, so every mark on it
 has to be something the data supports:
 
 - **A "(TICK)" question prints as its boxes, not as a sentence.** `shouldListChoices()` sends
@@ -87,7 +88,7 @@ has to be something the data supports:
 - **Composition:** mark top left, address ranged right beside it, then the document band — what
   the document *is* (title, reference, date, form, version) on the left, who filed it and its
   status on the right. A filed permit is looked up by its number, not by whose name is on it.
-  Positions are asserted in `FormPdfDocument.test.tsx` via `placedText()`, which runs the PDF's
+  Positions are asserted in `FormPdfDocumentSoft.test.tsx` via `placedText()`, which runs the PDF's
   own transform stack, because "on the left" is a claim about the page and not about the JSX.
 
 ## Who signed a layer

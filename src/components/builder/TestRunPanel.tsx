@@ -36,7 +36,7 @@ import { testRunSharePointScope } from "../../utils/testRunLaunch";
 import { parseTestRunTrail, TEST_RUN_LOG_FIELD, type TestRunStep, type TestRunStepStatus } from "../../utils/testRunTrail";
 import { isTestRunFinished, mergeTestRunSteps, testRunVerdict, type TestRunVerdict } from "../../utils/testRunProgress";
 import { REFERENCE_NO_FIELD } from "../../utils/referenceNumber";
-import type { PdfFormData } from "../../utils/FormPdfDocument";
+import type { PdfFormData } from "../../utils/pdfTypes";
 import { COMPANY } from "../../config/company";
 import { editorial } from "../../theme/editorial";
 import { radius } from "../../theme/surfaces";

@@ -13,7 +13,7 @@
 import { COMPANY, addressLines, type CompanyProfile } from "../config/company";
 import { getSelectedCompany } from "./companySelection";
 import { createResponseKeyResolver } from "./responseKeys";
-import type { PdfFormData } from "./FormPdfDocument";
+import type { PdfFormData } from "./pdfTypes";
 
 export const FACTORY_ADDRESS_LIST = "Factory Addresses";
 export const FACTORY_ADDRESS_COLUMN = "Address";
