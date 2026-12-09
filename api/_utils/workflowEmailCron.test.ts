@@ -85,6 +85,18 @@ describe("the cron and test runs", () => {
     expect(mail.deliverWorkflowEmail).not.toHaveBeenCalled();
   });
 
+  it("ends a layer-3 reminder chain once the permit's valid-till day has passed", async () => {
+    const reminder = { ...DUE_ENTRY["2"], layer: 3, reminder: true };
+    graph.queryListItems.mockImplementation(async (_t: string, list: string) =>
+      list === "Master Form"
+        ? [{ id: "f1", fields: { Title: "PTW", ValidityRule: '{"startField":"arrival","daysField":"days","bufferDays":3}' } }]
+        : [{ id: "1", fields: { CurrentLayer: 3, arrival: "2020-01-01", days: "1", WorkflowEmailSchedule: JSON.stringify({ "3": reminder }) } }]);
+    await handler({ method: "GET", headers: {} }, res());
+    expect(mail.deliverWorkflowEmail).not.toHaveBeenCalled();
+    const schedule = JSON.parse(String(graph.updateListItemFields.mock.calls.at(-1)?.[3].WorkflowEmailSchedule));
+    expect(schedule["3"].status).toBe("sent");
+  });
+
   it("marks a refused entry failed so it is not retried on every run", async () => {
     await runCronWith({ IsTest: "true", TestEmail: "" });
     const write = graph.updateListItemFields.mock.calls.at(-1);
