@@ -26,6 +26,10 @@ button:disabled{cursor:default;opacity:.65}
 .home-bar{padding:14px 20px;justify-content:space-between}
 .det-bar{padding:10px 12px;gap:8px}
 .ghost{min-height:44px;padding:0 14px;font-size:15px;font-weight:600;background:transparent;color:#fff;border:1px solid #586174}
+.hbtns{display:flex;gap:8px;flex:none}
+.ghost.icon{width:44px;padding:0;display:flex;align-items:center;justify-content:center}
+.ghost.icon[aria-busy="true"] svg{display:none}
+.ghost:disabled{opacity:.7}
 .back{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:#fff;flex:none}
 .card{background:#fff;border:1px solid #E3E8F0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:16px}
 .signin{margin:24px 20px;padding:24px;gap:20px}
@@ -127,7 +131,10 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 <section id="v-home" hidden>
   <div class="bar home-bar">
     <div class="stack"><span class="t1" id="h-gate"></span><span class="t2" id="h-sub"></span></div>
-    <button type="button" class="ghost" id="h-change">Tukar</button>
+    <div class="hbtns">
+      <button type="button" class="ghost icon" id="h-refresh" aria-label="Muat semula" title="Muat semula"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+      <button type="button" class="ghost" id="h-change">Tukar</button>
+    </div>
   </div>
   <div class="tabs" role="tablist">
     <button type="button" role="tab" class="tab" id="tab-contractor" data-kind="contractor" aria-selected="true" aria-controls="lists">Kenderaan / Kontraktor</button>
@@ -230,6 +237,8 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     lists: { contractor: null, visitor: null },
     pending: {},          // ids with an exit request in flight
     listSeq: 0,
+    loading: 0,           // list requests in flight (refresh button busy while > 0)
+    loadedAt: 0,          // when a list last loaded, for the automatic refresh
     detailSeq: 0,
     signedIn: false,      // the server has accepted this page's session at least once
     detail: null,         // { kind, id, title }
@@ -421,8 +430,13 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     var seq = ++state.listSeq, kind = state.kind;
     $("lists").setAttribute("aria-busy", "true");
     if (!state.lists[kind]) $("h-sub").textContent = state.name + " · memuatkan…";
+    state.loading++;
+    busy($("h-refresh"), true);
     call("list", "GET", { kind: kind, gate: state.gate }).then(function (r) {
+      state.loading--;
+      if (!state.loading) busy($("h-refresh"), false);
       if (seq !== state.listSeq) return;
+      if (r.ok) state.loadedAt = Date.now();
       $("lists").setAttribute("aria-busy", "false");
       if (r.handled) return;
       if (!r.ok) {
@@ -495,8 +509,16 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
   });
   $("h-change").addEventListener("click", function () { showSignin(true, ""); });
 
+  $("h-refresh").addEventListener("click", function () {
+    if (!state.loading) loadList();
+  });
+
+  // Automatic refresh: once a minute, and when the phone wakes only if the list is
+  // over half a minute old (some devices fire "visible" every few seconds).
   function refreshIfVisible() {
-    if (!document.hidden && state.view === "home") loadList();
+    if (document.hidden || state.view !== "home" || state.loading) return;
+    if (Date.now() - state.loadedAt < REFRESH_MS / 2) return;
+    loadList();
   }
   setInterval(refreshIfVisible, REFRESH_MS);
   document.addEventListener("visibilitychange", refreshIfVisible);
