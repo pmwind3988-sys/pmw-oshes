@@ -94,6 +94,15 @@
         ],
         "createdAt": "2026-12-01T03:18:25.493Z",
         "reason": "Toolbox Form uses PMW CORE's square-leaning radii (4/6/10px) from the design canvas the user reviewed and asked to build"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "public/guard.html"
+        ],
+        "createdAt": "2026-12-09T02:58:04.192Z",
+        "reason": "Claude: guard.html uses only 0.8/1/1.35rem (steps >=1.25x); going smaller would put phone text at 12px"
       }
     ]
   }
