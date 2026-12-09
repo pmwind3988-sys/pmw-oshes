@@ -227,9 +227,12 @@ export async function loadFactoryField(token: string, listTitle: string): Promis
  */
 export async function applyFactoryAddress(token: string, data: PdfFormData, listTitle: string): Promise<void> {
   const field = await loadFactoryField(token, listTitle);
-  const location = (field && pickedLocation(data.surveyJson, data.responseData, field))
-    || getSelectedCompany(data.responseData, data.surveyJson);
+  const picked = field ? pickedLocation(data.surveyJson, data.responseData, field) : "";
+  const location = picked || getSelectedCompany(data.responseData, data.surveyJson);
   if (!location) return;
   const book = await loadFactoryAddressBook(token);
   data.company = profileForFactory(data.company ?? COMPANY, location, book);
+  // The same address, as a caption under the Location answer itself.
+  const lines = picked ? book.get(factoryKey(picked)) : undefined;
+  if (lines) data.locationNote = { field, lines };
 }

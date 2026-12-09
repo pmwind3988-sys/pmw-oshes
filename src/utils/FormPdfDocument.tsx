@@ -47,6 +47,12 @@ export interface PdfFormData {
   attachmentsAppended?: boolean;
   /** QR image (data URL) linking to the live record; used by the soft style only. */
   qrDataUrl?: string;
+  /**
+   * The picked location's address, printed as a caption under that answer
+   * (e.g. "F2" with F2's address beneath it). A label only: it is not an
+   * answer and is never stored. `field` is the location question's name.
+   */
+  locationNote?: { field: string; lines: string[] };
 }
 
 export interface PdfLayerResult {
@@ -234,6 +240,10 @@ const S = StyleSheet.create({
   // A question the form asked and nobody answered. Set apart from a real
   // answer, because "nothing was said" is itself a fact about the record.
   fieldValueMuted: { width: "53%", fontSize: 7.5, color: C.muted, fontStyle: "italic", lineHeight: 1.3 },
+  // An answer with a caption under it: the location and that location's address.
+  fieldValueStack: { width: "53%" },
+  fieldValueStacked: { fontSize: 7.5, color: C.text, fontWeight: "bold", lineHeight: 1.3 },
+  fieldNote: { fontSize: 6.5, color: C.muted, lineHeight: 1.3, marginTop: 1.5 },
   imageGrid: { width: "53%", flexDirection: "row", flexWrap: "wrap" },
   // A file question's answer: one clickable file name per attachment.
   attachmentList: { width: "53%" },
@@ -855,12 +865,14 @@ function renderAttachmentLinks(value: unknown, positions?: Map<string, number>, 
  * `index` is the running number across the whole table rather than within a
  * section, so "item 12" identifies one row of one document.
  */
-function FieldRow({ field, index, striped, attachmentPositions, attachmentTotal }: {
+function FieldRow({ field, index, striped, attachmentPositions, attachmentTotal, note }: {
   field: FormSubmissionField;
   index: number;
   striped: boolean;
   attachmentPositions?: Map<string, number>;
   attachmentTotal?: number;
+  /** Caption lines printed under the answer (the picked location's address). */
+  note?: string[];
 }) {
   const links = isFileQuestionType(field.type) ? renderAttachmentLinks(field.value, attachmentPositions, attachmentTotal) : null;
   if (links) {
@@ -876,6 +888,19 @@ function FieldRow({ field, index, striped, attachmentPositions, attachmentTotal 
   const measure = shouldRenderMeasure(field) ? renderMeasureValue(field) : null;
   const ticks = shouldListChoices(field) ? renderChoiceList(field) : null;
   const blank = isBlankField(field);
+
+  if (note && note.length > 0 && !blank && !ticks && !measure && imageSources.length === 0 && !isSignatureField(field)) {
+    return (
+      <View style={[S.fieldRow, striped ? S.fieldRowAlt : {}]} wrap={false}>
+        <Text style={S.fieldIndex}>{index}</Text>
+        <Text style={S.fieldLabel}>{field.label}</Text>
+        <View style={S.fieldValueStack}>
+          <Text style={S.fieldValueStacked}>{fmtVal(field.value, field) || "—"}</Text>
+          <Text style={S.fieldNote}>{note.join("\n")}</Text>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[S.fieldRow, striped ? S.fieldRowAlt : {}]} wrap={false}>
@@ -1027,7 +1052,7 @@ function LayerDetailCard({
 }
 
 
-export default function FormPdfDocument({ surveyJson, responseData, meta, layerResults, isoStandards, logoUrl, pdfConfig, documentHeader, company, attachmentsAppended }: PdfFormData) {
+export default function FormPdfDocument({ surveyJson, responseData, meta, layerResults, isoStandards, logoUrl, pdfConfig, documentHeader, company, attachmentsAppended, locationNote }: PdfFormData) {
   const formSections = buildFormSubmissionSections(surveyJson, responseData, {
     fallbackSectionTitle: "Main Page",
     // The document is the record of the form, so it carries the whole form: the
@@ -1170,6 +1195,7 @@ export default function FormPdfDocument({ surveyJson, responseData, meta, layerR
                         striped={itemNumber % 2 === 0}
                         attachmentPositions={attachmentPositions}
                         attachmentTotal={appended.length}
+                        note={locationNote?.field === field.key ? locationNote.lines : undefined}
                       />
                     );
                   })}
