@@ -1,4 +1,4 @@
-import { purposeLabel, TABLES, type GuardKind } from "./gates.js";
+import { formatPlate, purposeLabel, TABLES, type GuardKind } from "./gates.js";
 import { GUARD_FILLED_COLUMN } from "./store.js";
 import { displayMyt } from "./time.js";
 
@@ -127,7 +127,7 @@ export function mapAllRow(kind: GuardKind, r: Record<string, unknown>): AllRow {
   const purpose = purposeLabel(kind, r[c ? "cr336_purposeofvisit" : "cr336_purposeofvisiting"]);
   return {
     id: text(r[TABLES[kind].id]),
-    title: text(r[c ? "cr336_vehiclenumber52ed" : "cr336_name"]),
+    title: c ? formatPlate(r.cr336_vehiclenumber52ed) : text(r.cr336_name),
     name: text(r[c ? "cr336_fullname52ed" : "cr336_name"]),
     subtitle: [company, purpose].filter(Boolean).join(" · "),
     entry: entry ? displayMyt(kind, "entry", entry) : displayMyt(kind, "created", text(r.createdon) || null),

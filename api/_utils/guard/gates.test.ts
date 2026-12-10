@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gateChoices, isGateKey, TABLES } from "./gates.js";
+import { formatPlate, gateChoices, isGateKey, TABLES } from "./gates.js";
 
 describe("gates", () => {
   it("maps gates to location choices per table", () => {
@@ -20,5 +20,17 @@ describe("gates", () => {
   it("names the tables", () => {
     expect(TABLES.contractor.set).toBe("cr336_companyemployeedetails52eds");
     expect(TABLES.visitor.exit).toBe("cr336_timeout");
+  });
+});
+
+describe("formatPlate", () => {
+  it("spaces and upper-cases Malaysian plates, leaves others tidy", () => {
+    expect(formatPlate("wxy1234")).toBe("WXY 1234");
+    expect(formatPlate(" ab 123 ")).toBe("AB 123");
+    expect(formatPlate("B-123a")).toBe("B 123 A");
+    expect(formatPlate("VCD 88")).toBe("VCD 88");
+    expect(formatPlate("putrajaya  12")).toBe("PUTRAJAYA 12");
+    expect(formatPlate("tiada  kenderaan")).toBe("TIADA KENDERAAN");
+    expect(formatPlate(null)).toBe("");
   });
 });

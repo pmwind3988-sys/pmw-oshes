@@ -1,4 +1,4 @@
-import { locationLabel, purposeLabel, TABLES, type GuardKind } from "./gates.js";
+import { formatPlate, locationLabel, purposeLabel, TABLES, type GuardKind } from "./gates.js";
 import { displayMyt12 } from "./time.js";
 
 export interface RecordsFetchOptions {
@@ -72,7 +72,7 @@ const DEFS: Record<GuardKind, ColumnDef[]> = {
     when("contractor", "Masuk", "cr336_masakemasukankenderaan", "entry"),
     when("contractor", "Keluar", "cr336_masakeluarkenderaan", "exit"),
     { header: "Lokasi", attribute: "cr336_lokasi", format: (r) => locationLabel("contractor", r.cr336_lokasi) },
-    text("No Kenderaan", "cr336_vehiclenumber52ed"),
+    { header: "No Kenderaan", attribute: "cr336_vehiclenumber52ed", format: (r) => formatPlate(r.cr336_vehiclenumber52ed) },
     text("Nama Penuh", "cr336_fullname52ed"),
     text("Nama Syarikat", "cr336_companyname52ed"),
     text("Jumlah Pekerja", "cr336_totalemployees52ed"),

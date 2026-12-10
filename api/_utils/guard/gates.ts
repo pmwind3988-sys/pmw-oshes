@@ -94,3 +94,16 @@ export const LOCATION_LABELS: Record<GuardKind, Record<number, string>> = {
 export function locationLabel(kind: GuardKind, value: unknown): string {
   return typeof value === "number" ? (LOCATION_LABELS[kind][value] ?? "") : "";
 }
+
+/**
+ * A vehicle plate in the usual Malaysian look: letters, digits and any trailing
+ * letters split by single spaces, upper case ("wxy1234" → "WXY 1234",
+ * "b-123a" → "B 123 A"). Anything else is only trimmed, upper-cased and has its
+ * spaces collapsed. For display only; the stored value is left as typed.
+ */
+export function formatPlate(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const tidy = value.trim().toUpperCase().replace(/\s+/g, " ");
+  const m = /^([A-Z]+)(\d{1,4})([A-Z]{0,2})$/.exec(tidy.replace(/[\s-]/g, ""));
+  return m ? [m[1], m[2], m[3]].filter(Boolean).join(" ") : tidy;
+}
