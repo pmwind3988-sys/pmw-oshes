@@ -90,6 +90,9 @@ function guardFields(kind: GuardKind, body: Record<string, unknown>): Record<str
   if (!name) return fail(400, "Nama pengawal diperlukan.");
   if (name.length > MAX_TEXT) return fail(400, "Nama pengawal terlalu panjang.");
 
+  if (body.helmet !== true && body.shoe !== true && body.longPants !== true) {
+    return fail(400, "Tandakan sekurang-kurangnya satu PPE.");
+  }
   const fields: Record<string, unknown> = {
     cr336_namapengawalbertugas: name,
     cr336_safetyhelmet: body.helmet === true,
@@ -98,12 +101,11 @@ function guardFields(kind: GuardKind, body: Record<string, unknown>): Record<str
     cr336_nopass: pass || null,
   };
   const sig = body.signature;
-  if (sig !== undefined && sig !== null && sig !== "") {
-    if (typeof sig !== "string" || sig.length > MAX_SIGNATURE || !PNG_DATA_URL.test(sig)) {
-      return fail(400, "Tandatangan tidak sah.");
-    }
-    fields.cr336_guardsign = sig;
+  if (sig === undefined || sig === null || sig === "") return fail(400, "Tandatangan pengawal diperlukan.");
+  if (typeof sig !== "string" || sig.length > MAX_SIGNATURE || !PNG_DATA_URL.test(sig)) {
+    return fail(400, "Tandatangan tidak sah.");
   }
+  fields.cr336_guardsign = sig;
   return fields;
 }
 

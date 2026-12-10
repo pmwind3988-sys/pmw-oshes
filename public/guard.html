@@ -297,11 +297,11 @@ table.kv{border-collapse:collapse;width:100%}
           <form class="box" id="f-guard" novalidate hidden>
             <h2 id="g-h">Bahagian Pengawal Keselamatan</h2>
             <div class="frow" data-only="contractor">
-              <label for="g-name">Nama pengawal bertugas</label>
-              <input class="inp" id="g-name" type="text" maxlength="100" autocomplete="off">
+              <label for="g-name">Nama pengawal bertugas <span aria-hidden="true">*</span></label>
+              <input class="inp" id="g-name" type="text" maxlength="100" autocomplete="off" aria-required="true">
             </div>
             <fieldset class="frow" data-only="contractor" style="border:0;padding:0;margin:0 0 10px">
-              <legend class="lbl" style="font-weight:bold;font-size:1rem;padding:0">Pemeriksaan PPE</legend>
+              <legend class="lbl" style="font-weight:bold;font-size:1rem;padding:0">Pemeriksaan PPE <span aria-hidden="true">*</span> <span class="hint" style="font-weight:normal">(sekurang-kurangnya satu)</span></legend>
               <label class="chk"><input type="checkbox" id="g-helmet">Safety Helmet</label>
               <label class="chk"><input type="checkbox" id="g-shoe">Safety Shoe</label>
               <label class="chk"><input type="checkbox" id="g-pants">Long Pants</label>
@@ -311,7 +311,7 @@ table.kv{border-collapse:collapse;width:100%}
               <input class="inp" id="g-pass" type="text" inputmode="numeric" maxlength="100" autocomplete="off">
             </div>
             <div class="frow" data-only="contractor">
-              <span class="lbl" id="g-sig-l">Tandatangan pengawal</span>
+              <span class="lbl" id="g-sig-l">Tandatangan pengawal <span aria-hidden="true">*</span></span>
               <div class="pad">
                 <canvas id="g-sig" aria-labelledby="g-sig-l" role="img"></canvas>
                 <button type="button" class="btn" id="g-clear">Padam</button>
@@ -1357,10 +1357,10 @@ table.kv{border-collapse:collapse;width:100%}
       body.helmet = $("g-helmet").checked;
       body.shoe = $("g-shoe").checked;
       body.longPants = $("g-pants").checked;
-      if (ink) {
-        body.signature = exportPad();
-        if (body.signature.length > 200000) return guardError("Tandatangan terlalu besar. Tekan Padam dan tandatangan semula.", false);
-      }
+      if (!body.helmet && !body.shoe && !body.longPants) return guardError("Tandakan sekurang-kurangnya satu PPE.", false);
+      if (!ink) return guardError("Tandatangan pengawal diperlukan.", false);
+      body.signature = exportPad();
+      if (body.signature.length > 200000) return guardError("Tandatangan terlalu besar. Tekan Padam dan tandatangan semula.", false);
     } else if (!body.pass) {
       return guardError("No. pass diperlukan.", false);
     }
