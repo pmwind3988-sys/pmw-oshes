@@ -351,6 +351,19 @@ describe("guard handler: exit and undo", () => {
     );
   });
 
+  it("Keluar with a chosen time: writes that Malaysia time as UTC, refuses bad times", async () => {
+    const { call, store } = setup();
+    const res = await call({ action: "exit", body: { ...body, exitAt: "2026-12-04T15:20" } });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ at: "2026-12-04T07:20:00Z", chosen: true });
+    expect(store.patch).toHaveBeenCalledWith("contractor", ID, { cr336_masakeluarkenderaan: "2026-12-04T07:20:00Z" }, ETAG);
+    for (const exitAt of ["2026-12-04 15:20", "2026-12-04T14:59", "2026-12-04T15:52", 123]) {
+      const bad = setup();
+      expect((await bad.call({ action: "exit", body: { ...body, exitAt } })).status, String(exitAt)).toBe(400);
+      expect(bad.store.patch).not.toHaveBeenCalled();
+    }
+  });
+
   it("writes a visitor exit as true UTC", async () => {
     const { call, store } = setup(visitor());
     const res = await call({ action: "exit", body: { ...body, kind: "visitor" } });
