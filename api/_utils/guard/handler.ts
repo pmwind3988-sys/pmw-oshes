@@ -1,7 +1,7 @@
 import { logError } from "../logger.js";
 import { ALL_PAGE_SIZES, buildAllRecordsFetchXml, mapAllRow, MAX_SEARCH, statusOf, type GuardStatus } from "./all.js";
 import { DataverseConflict, failureInfo, type DataverseClient } from "./dataverse.js";
-import { gateChoices, isGateKey, purposeLabel, TABLES, type GateKey, type GuardKind } from "./gates.js";
+import { formatPlate, gateChoices, isGateKey, purposeLabel, TABLES, type GateKey, type GuardKind } from "./gates.js";
 import {
   checkPassword,
   clearedCookie,
@@ -244,6 +244,7 @@ async function dispatch(
     const clean: Detail = {};
     for (const [k, v] of Object.entries(record)) if (!k.startsWith("@")) clean[k] = v;
     clean.purposeLabel = purposeLabel(kind, record[purposeColumn(kind)]);
+    if (kind === "contractor") clean.cr336_vehiclenumber52ed = formatPlate(record.cr336_vehiclenumber52ed);
     return { status: 200, body: { record: clean, status: statusOf(kind, record), editable } };
   }
 

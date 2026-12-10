@@ -1,6 +1,6 @@
 import type { DataverseClient } from "./dataverse.js";
 import { displayMyt } from "./time.js";
-import { gateChoices, purposeLabel, TABLES, type GateKey, type GuardKind } from "./gates.js";
+import { formatPlate, gateChoices, purposeLabel, TABLES, type GateKey, type GuardKind } from "./gates.js";
 
 export interface ListRow {
   id: string;
@@ -100,7 +100,7 @@ function toRow(kind: GuardKind, r: Record<string, unknown>): ListRow {
   const entry = text(r[kind === "contractor" ? "cr336_masakemasukankenderaan" : "cr336_timein"]);
   return {
     id: text(r[t.id]),
-    title: text(r[kind === "contractor" ? "cr336_vehiclenumber52ed" : "cr336_name"]),
+    title: kind === "contractor" ? formatPlate(r.cr336_vehiclenumber52ed) : text(r.cr336_name),
     name: text(r[kind === "contractor" ? "cr336_fullname52ed" : "cr336_name"]),
     subtitle: [company, purpose].filter(Boolean).join(" · "),
     time: entry
