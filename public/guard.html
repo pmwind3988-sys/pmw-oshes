@@ -122,6 +122,10 @@ table.kv{border-collapse:collapse;width:100%}
 .menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 12px;white-space:nowrap;cursor:pointer}
 .menu button:hover,.menu button:focus{background:#EEF2F8}
 .dgrid > div{display:flex;flex-direction:column;gap:14px;min-width:0}
+.menu.down{bottom:auto;top:calc(100% + 4px);left:auto;right:0}
+#x-dlg{border:1px solid #A7ADB6;padding:14px 16px;max-width:340px;width:calc(100% - 32px)}
+#x-dlg::backdrop{background:rgba(0,0,0,.35)}
+#x-dlg h2{margin:0 0 8px;font-size:1.1rem}
 .exitrow{border:1px solid #C9DAF8;background:#F6FAFD;padding:8px 10px}
 .loading{color:#586174;padding:10px 0}
 
@@ -219,6 +223,22 @@ table.kv{border-collapse:collapse;width:100%}
     <div class="notices" aria-live="polite">
       <div class="note" id="undo" hidden><span id="undo-t"></span><button type="button" class="lnk" id="undo-b">Batal</button></div>
       <div class="note" id="toast" role="status" hidden></div>
+      <dialog id="x-dlg" aria-labelledby="x-h">
+        <form method="dialog" id="x-form">
+          <h2 id="x-h">Pilih masa keluar</h2>
+          <p class="hint" id="x-who" style="margin-top:0"></p>
+          <div class="frow">
+            <label for="x-at">Masa keluar</label>
+            <input class="inp" id="x-at" type="datetime-local" step="60" required>
+            <p class="hint" id="x-hint"></p>
+          </div>
+          <p id="x-err" class="note err" role="alert" hidden></p>
+          <div class="actions">
+            <button type="submit" class="btn go" id="x-go">Rekod keluar</button>
+            <button type="button" class="btn" id="x-cancel">Batal</button>
+          </div>
+        </form>
+      </dialog>
       <div id="h-msgs"></div>
     </div>
 
@@ -331,7 +351,10 @@ table.kv{border-collapse:collapse;width:100%}
           <section class="box" id="d-exitbox" hidden>
             <h2>Masih di dalam</h2>
             <p class="hint" style="margin-top:0">Rekod masa keluar sekarang.</p>
-            <button type="button" class="btn go" id="d-exit">Keluar</button>
+            <div class="actions">
+              <button type="button" class="btn go" id="d-exit">Keluar</button>
+              <button type="button" class="btn" id="d-exit-pick">Pilih masa keluar…</button>
+            </div>
           </section>
 
           <p class="hint" id="d-ro" hidden>Rekod ini lebih lama daripada 7 hari, jadi hanya boleh dilihat. Kemas kini dalam aplikasi Dataverse.</p>
@@ -831,12 +854,37 @@ table.kv{border-collapse:collapse;width:100%}
           return o;
         }
         var kind = state.kind;
+        var wrap = mk("span", "split");
         var b = mk("button", "btn go", "Keluar");
         b.type = "button";
         b.setAttribute("aria-label", "Keluar " + (str(row.title) || ""));
         if (state.pending[row.id]) busy(b, true);
         b.addEventListener("click", function () { doExit(kind, row, b); });
-        return b;
+        var more = mk("button", "btn go more", "…");
+        more.type = "button";
+        more.title = "Lagi pilihan";
+        more.setAttribute("aria-label", "Lagi pilihan keluar " + (str(row.title) || ""));
+        more.setAttribute("aria-haspopup", "true");
+        more.setAttribute("aria-expanded", "false");
+        if (state.pending[row.id]) more.disabled = true;
+        var menu = mk("span", "menu down");
+        menu.setAttribute("role", "menu");
+        menu.hidden = true;
+        var now = mk("button", "", "Keluar sekarang");
+        now.type = "button"; now.setAttribute("role", "menuitem");
+        now.addEventListener("click", function () { closeRowMenu(); doExit(kind, row, b); });
+        var pick = mk("button", "", "Pilih masa keluar…");
+        pick.type = "button"; pick.setAttribute("role", "menuitem");
+        pick.addEventListener("click", function () { closeRowMenu(); openExitPicker(kind, row, NaN, b); });
+        menu.appendChild(now); menu.appendChild(pick);
+        more.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var open = menu.hidden;
+          closeRowMenu();
+          if (open) { menu.hidden = false; more.setAttribute("aria-expanded", "true"); rowMenu = { menu: menu, more: more }; now.focus(); }
+        });
+        wrap.appendChild(b); wrap.appendChild(more); wrap.appendChild(menu);
+        return wrap;
       } });
     }
     return cols;
@@ -976,13 +1024,28 @@ table.kv{border-collapse:collapse;width:100%}
     state.allSeq++;
   }
 
-  function doExit(kind, row, btn) {
+  var rowMenu = null;
+  function closeRowMenu() {
+    if (!rowMenu) return;
+    rowMenu.menu.hidden = true;
+    rowMenu.more.setAttribute("aria-expanded", "false");
+    rowMenu = null;
+  }
+  document.addEventListener("click", function (e) { if (rowMenu && !rowMenu.menu.contains(e.target)) closeRowMenu(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && rowMenu) { var m = rowMenu.more; closeRowMenu(); m.focus(); }
+  });
+
+  // exitAt: "YYYY-MM-DDTHH:mm" Malaysia time picked by the guard, or empty for now.
+  function doExit(kind, row, btn, exitAt) {
     if (state.pending[row.id]) return;
     state.pending[row.id] = true;
     busy(btn, true);
     if (!btn && state.view === "home" && state.kind === kind) renderList();
     clearHomeError();
-    call("exit", "POST", { kind: kind, id: row.id, gate: state.gate }).then(function (r) {
+    var body = { kind: kind, id: row.id, gate: state.gate };
+    if (exitAt) body.exitAt = exitAt;
+    call("exit", "POST", body).then(function (r) {
       delete state.pending[row.id];
       busy(btn, false);
       if (r.handled) return;
@@ -990,7 +1053,9 @@ table.kv{border-collapse:collapse;width:100%}
         afterExitChange();
         var list = state.lists[kind];
         if (list) list.inside = list.inside.filter(function (x) { return x.id !== row.id; });
-        startUndo(kind, row, r.data.at);
+        // A chosen time is checked on purpose; no Batal bar (that is for a just-made exit).
+        if (exitAt) toast((str(row.title) || "Rekod") + " keluar " + fmtMyt(r.data.at, false) + ".");
+        else startUndo(kind, row, r.data.at);
         if (state.view === "detail") return backHome("", true);
         if (state.view === "home" && state.kind === kind) { renderNav(); renderList(); }
         return state.sec === "all" ? loadAll() : loadList();
@@ -1003,7 +1068,7 @@ table.kv{border-collapse:collapse;width:100%}
       if (state.view === "detail") return guardError(r.error, false);
       // The list may have redrawn mid-request with a spinning button; redraw without it.
       if (state.view === "home" && state.kind === kind) renderList();
-      homeError(r.error, function () { doExit(kind, row, btn && btn.isConnected ? btn : null); });
+      homeError(r.error, function () { doExit(kind, row, btn && btn.isConnected ? btn : null, exitAt); });
     });
   }
 
@@ -1208,6 +1273,41 @@ table.kv{border-collapse:collapse;width:100%}
     var d = state.detail;
     if (d) doExit(d.kind, d, this);
   });
+  $("d-exit-pick").addEventListener("click", function () {
+    var d = state.detail;
+    if (d) openExitPicker(d.kind, d, d.created, $("d-exit"));
+  });
+
+  /* ---------- Keluar at a chosen time (list … menu, record page) ---------- */
+  var picker = null;
+  // created: the record's creation time in ms when known (record page); NaN in the list.
+  function openExitPicker(kind, row, created, btn) {
+    var now = Date.now(), inp = $("x-at");
+    var hasMin = !isNaN(created);
+    var min = hasMin ? Math.floor(created / 60000) * 60000 : 0;
+    picker = { kind: kind, row: row, btn: btn, min: hasMin ? localMyt(min) : "" };
+    inp.min = picker.min;
+    inp.max = localMyt(now);
+    inp.value = localMyt(now);
+    $("x-who").textContent = str(row.title) || "";
+    $("x-hint").textContent = hasMin
+      ? "Antara " + fmtMyt(new Date(min).toISOString(), false) + " dan sekarang."
+      : "Tidak sebelum masa masuk, dan tidak selepas sekarang.";
+    $("x-err").hidden = true;
+    $("x-dlg").showModal();
+    inp.focus();
+  }
+  $("x-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var p = picker, v = $("x-at").value;
+    if (!p) return;
+    var err = !v ? "Pilih masa keluar." : (p.min && v < p.min) ? "Masa keluar sebelum masa masuk." : v > localMyt(Date.now()) ? "Masa keluar belum berlaku." : "";
+    if (err) { $("x-err").textContent = err; $("x-err").hidden = false; return; }
+    picker = null;
+    $("x-dlg").close();
+    doExit(p.kind, p.row, p.btn && p.btn.isConnected ? p.btn : null, v);
+  });
+  $("x-cancel").addEventListener("click", function () { picker = null; $("x-dlg").close(); });
 
   /* ---------- guard section ---------- */
   function resetGuardForm(kind) {

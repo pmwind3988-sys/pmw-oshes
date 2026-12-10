@@ -218,6 +218,8 @@ async function dispatch(
     const checked = guardFields(kind, body);
     if (isFailure(checked)) return checked;
     fields = checked;
+  }
+  if (action === "guard" || action === "exit") {
     if (body.exitAt !== undefined) {
       chosenExit = mytLocalToDate(body.exitAt);
       if (!chosenExit) return fail(400, "Masa keluar tidak sah.");
@@ -253,13 +255,8 @@ async function dispatch(
     // time): the guard section and the exit time in one write.
     if (body.exitNow === true || chosenExit) {
       if (isFilled(record[exitColumn])) return conflict();
-      if (chosenExit) {
-        // Minute precision: not before the minute the record was made, not in the future.
-        const created = new Date(String(record[TABLES[kind].created])).getTime();
-        const createdMinute = Math.floor(created / 60_000) * 60_000;
-        if (chosenExit.getTime() < createdMinute) return fail(400, "Masa keluar sebelum masa masuk.");
-        if (chosenExit.getTime() > now.getTime() + 60_000) return fail(400, "Masa keluar belum berlaku.");
-      }
+      const badTime = chosenExitError(chosenExit, record[TABLES[kind].created], now);
+      if (badTime) return badTime;
       const at = exitValueFor(kind, chosenExit ?? now);
       await deps.store.patch(kind, id, { ...fields, [exitColumn]: at }, etag);
       return { status: 200, body: { ok: true, at, chosen: !!chosenExit } };
@@ -270,9 +267,11 @@ async function dispatch(
 
   if (action === "exit") {
     if (isFilled(record[exitColumn])) return conflict();
-    const at = exitValueFor(kind, now);
+    const badTime = chosenExitError(chosenExit, record[TABLES[kind].created], now);
+    if (badTime) return badTime;
+    const at = exitValueFor(kind, chosenExit ?? now);
     await deps.store.patch(kind, id, { [exitColumn]: at }, etag);
-    return { status: 200, body: { at } };
+    return { status: 200, body: chosenExit ? { at, chosen: true } : { at } };
   }
 
   // undo-exit: only the exit this device just made, and only for two minutes.
@@ -281,6 +280,16 @@ async function dispatch(
   if (now.getTime() - realTimeOfExit(kind, stored).getTime() > UNDO_MS) return conflict();
   await deps.store.patch(kind, id, { [exitColumn]: null }, etag);
   return { status: 200, body: { ok: true } };
+}
+
+/** A chosen exit time, to the minute: not before the minute the record was made, not in the future. */
+function chosenExitError(chosen: Date | null, createdOn: unknown, now: Date): GuardResponse | null {
+  if (!chosen) return null;
+  const created = new Date(String(createdOn)).getTime();
+  const createdMinute = Math.floor(created / 60_000) * 60_000;
+  if (chosen.getTime() < createdMinute) return fail(400, "Masa keluar sebelum masa masuk.");
+  if (chosen.getTime() > now.getTime() + 60_000) return fail(400, "Masa keluar belum berlaku.");
+  return null;
 }
 
 const STATUSES: (GuardStatus | "")[] = ["", "waiting", "inside", "out"];
