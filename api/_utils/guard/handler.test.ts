@@ -12,6 +12,8 @@ const NOW = new Date("2026-12-04T07:50:00Z");
 const ID = "11111111-2222-3333-4444-555555555555";
 const COOKIE = `guard_session=${issueSession(SECRET, PASSWORD, NOW)}`;
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
+/** A complete contractor guard section: name, one PPE item and a signature. */
+const FULL = { guardName: "Ali", helmet: true, signature: PNG };
 const ETAG = 'W/"1"';
 
 function contractor(extra: Detail = {}): Detail {
@@ -242,13 +244,16 @@ describe("guard handler: guard section", () => {
     );
   });
 
-  it("rejects blank name, long pass, bad or oversized signature", async () => {
+  it("rejects blank name, no PPE ticked, no signature, long pass, bad or oversized signature", async () => {
     const cases: Record<string, unknown>[] = [
-      { guardName: "  " },
-      { guardName: "Ali", pass: "x".repeat(101) },
-      { guardName: "Ali", signature: "data:image/jpeg;base64,AAAA" },
-      { guardName: "Ali", signature: "hello" },
-      { guardName: "Ali", signature: `data:image/png;base64,${"A".repeat(200_000)}` },
+      { ...FULL, guardName: "  " },
+      { ...FULL, helmet: false },
+      { ...FULL, signature: "" },
+      { guardName: "Ali", helmet: true },
+      { ...FULL, pass: "x".repeat(101) },
+      { ...FULL, signature: "data:image/jpeg;base64,AAAA" },
+      { ...FULL, signature: "hello" },
+      { ...FULL, signature: `data:image/png;base64,${"A".repeat(200_000)}` },
     ];
     for (const extra of cases) {
       const { call, store } = setup();
@@ -259,14 +264,14 @@ describe("guard handler: guard section", () => {
 
   it("refuses with 409 when the guard name is already filled", async () => {
     const { call, store } = setup(contractor({ cr336_namapengawalbertugas: "Siti" }));
-    const res = await call({ action: "guard", body: { ...base, guardName: "Ali" } });
+    const res = await call({ action: "guard", body: { ...base, ...FULL } });
     expect(res.status).toBe(409);
     expect(store.patch).not.toHaveBeenCalled();
   });
 
   it("Hantar & rekod masa keluar: writes the guard section and the exit time together", async () => {
     const { call, store } = setup();
-    const res = await call({ action: "guard", body: { ...base, guardName: "Ali", exitNow: true } });
+    const res = await call({ action: "guard", body: { ...base, ...FULL, exitNow: true } });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true, at: "2026-12-04T07:50:00Z", chosen: false });
     expect(store.patch).toHaveBeenCalledWith(
@@ -279,14 +284,14 @@ describe("guard handler: guard section", () => {
     await v.call({ action: "guard", body: { kind: "visitor", id: ID, gate: "f3", pass: "7", exitNow: true } });
     expect(v.store.patch).toHaveBeenCalledWith("visitor", ID, { cr336_nopass: "7", cr336_timeout: "2026-12-04T07:50:00Z" }, ETAG);
     const gone = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T07:00:00Z" }));
-    expect((await gone.call({ action: "guard", body: { ...base, guardName: "Ali", exitNow: true } })).status).toBe(409);
+    expect((await gone.call({ action: "guard", body: { ...base, ...FULL, exitNow: true } })).status).toBe(409);
     expect(gone.store.patch).not.toHaveBeenCalled();
   });
 
   it("Hantar & pilih masa keluar: writes the chosen Malaysia time as UTC", async () => {
     // NOW is 15:50 MYT on 4 Dec; the record was created 15:00 MYT.
     const { call, store } = setup();
-    const res = await call({ action: "guard", body: { ...base, guardName: "Ali", exitAt: "2026-12-04T15:20" } });
+    const res = await call({ action: "guard", body: { ...base, ...FULL, exitAt: "2026-12-04T15:20" } });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true, at: "2026-12-04T07:20:00Z", chosen: true });
     expect(store.patch).toHaveBeenCalledWith(
@@ -300,12 +305,12 @@ describe("guard handler: guard section", () => {
   it("refuses a chosen exit time that is malformed, before entry or in the future", async () => {
     for (const exitAt of ["2026-12-04 15:20", "2026-02-31T10:00", "2026-12-04T14:59", "2026-12-04T15:52", 123]) {
       const { call, store } = setup();
-      const res = await call({ action: "guard", body: { ...base, guardName: "Ali", exitAt } });
+      const res = await call({ action: "guard", body: { ...base, ...FULL, exitAt } });
       expect(res.status, String(exitAt)).toBe(400);
       expect(store.patch).not.toHaveBeenCalled();
     }
     const edge = setup();
-    expect((await edge.call({ action: "guard", body: { ...base, guardName: "Ali", exitAt: "2026-12-04T15:00" } })).status).toBe(200);
+    expect((await edge.call({ action: "guard", body: { ...base, ...FULL, exitAt: "2026-12-04T15:00" } })).status).toBe(200);
   });
 
   it("visitor: blank pass is 400; otherwise writes only cr336_nopass", async () => {
@@ -313,7 +318,7 @@ describe("guard handler: guard section", () => {
     const blank = setup(visitor());
     expect((await blank.call({ action: "guard", body: { ...vbase, pass: "  " } })).status).toBe(400);
     const ok = setup(visitor());
-    const res = await ok.call({ action: "guard", body: { ...vbase, pass: " V7 ", guardName: "Ali", helmet: true } });
+    const res = await ok.call({ action: "guard", body: { ...vbase, pass: " V7 ", ...FULL, helmet: true } });
     expect(res.status).toBe(200);
     expect(ok.store.patch).toHaveBeenCalledWith("visitor", ID, { cr336_nopass: "V7" }, ETAG);
   });
@@ -321,7 +326,7 @@ describe("guard handler: guard section", () => {
   it("turns a store conflict into 409 with the plain message", async () => {
     const { call, store } = setup();
     store.patch.mockRejectedValueOnce(new DataverseConflict());
-    const res = await call({ action: "guard", body: { ...base, guardName: "Ali" } });
+    const res = await call({ action: "guard", body: { ...base, ...FULL } });
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ error: "Sudah dikemas kini oleh peranti lain." });
   });
@@ -329,7 +334,7 @@ describe("guard handler: guard section", () => {
   it("does not leak a store error's message", async () => {
     const { call, store } = setup();
     store.patch.mockRejectedValueOnce(new Error("Dataverse PATCH 500: Ahmad bin Ali 0123456789"));
-    const res = await call({ action: "guard", body: { ...base, guardName: "Ali" } });
+    const res = await call({ action: "guard", body: { ...base, ...FULL } });
     expect(res.status).toBe(500);
     expect(JSON.stringify(res.body)).not.toContain("Ahmad");
   });
