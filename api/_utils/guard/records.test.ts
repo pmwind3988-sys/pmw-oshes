@@ -102,6 +102,28 @@ describe("mapRecord", () => {
   });
 });
 
+describe("mapRecord: entry time over an hour from the saved time", () => {
+  it("shows the saved time for contractors, as the guard page does", () => {
+    // Real record: the form sent 23/12 5:52 PM, saved 24/12 1:48 PM.
+    const raw = { createdon: "2026-12-24T05:48:33Z", cr336_masakemasukankenderaan: "2026-12-23T17:52:00Z" };
+    expect(mapRecord("contractor", raw)["Masuk"]).toBe("24/12/2026 1:48 PM");
+    expect(mapRecord("contractor", raw, true)["Masuk"]).toBe("24/12/2026 1:48 PM");
+  });
+
+  it("moves the visitor Tarikh with it", () => {
+    // Saved 00:30 on 17/12 in Malaysia, still 16/12 in UTC.
+    const row = mapRecord("visitor", { createdon: "2026-12-16T16:30:00Z", cr336_timein: "2026-12-15T04:04:00Z", cr336_date: "2026-12-15" });
+    expect(row["Masuk"]).toBe("17/12/2026 12:30 AM");
+    expect(row["Tarikh"]).toBe("17/12/2026");
+  });
+
+  it("keeps the form's Masuk and Tarikh when the time is within an hour", () => {
+    const row = mapRecord("visitor", { createdon: "2026-12-04T01:16:00Z", cr336_timein: "2026-12-04T01:15:00Z", cr336_date: "2026-12-03" });
+    expect(row["Masuk"]).toBe("04/12/2026 9:15 AM");
+    expect(row["Tarikh"]).toBe("03/12/2026");
+  });
+});
+
 describe("guard handler: records", () => {
   const TOKEN = "delegated-token";
   const ENV_KEYS = ["VITE_OSHES_ADMIN_GROUP", "VITE_OSHES_AUDITOR_GROUP"] as const;

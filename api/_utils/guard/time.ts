@@ -83,10 +83,9 @@ export function displayMyt12(
 const MAX_ENTRY_GAP_MS = 60 * 60 * 1000;
 
 /**
- * The entry time the guard page shows, as a true UTC ISO string. The arrival
+ * The entry time the guard page and supervisor records show, as a true UTC ISO string. The arrival
  * form sometimes sends an old (or future) time, so when it is over an hour from
  * when the record was saved, the saved time is used. Null when neither exists.
- * Supervisor records and exports keep the form's time (see records.ts).
  */
 export function guardEntryIso(kind: GuardKind, entry: unknown, created: unknown): string | null {
   const parse = (v: unknown) => (typeof v === "string" && v ? new Date(v).getTime() : NaN);
