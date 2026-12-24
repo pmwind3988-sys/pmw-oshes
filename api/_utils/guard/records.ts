@@ -1,5 +1,5 @@
 import { formatPlate, locationLabel, purposeLabel, TABLES, type GuardKind } from "./gates.js";
-import { displayMyt12 } from "./time.js";
+import { displayMyt12, guardEntryIso } from "./time.js";
 
 export interface RecordsFetchOptions {
   gates: number[] | "all";
@@ -55,16 +55,28 @@ const signature = (header: string, attribute: string): ColumnDef => ({
 const when = (kind: GuardKind, header: string, attribute: string, column: "entry" | "exit"): ColumnDef => ({
   header,
   attribute,
-  // Entry falls back to the created time when the arrival form left it empty (as the guard list does).
+  // Entry uses the saved time when the form's is missing or over an hour off (as the guard page does).
+  // guardEntryIso is already true UTC, so it is shown like the created time.
   format: (r) =>
-    displayMyt12(kind, column, str(r[attribute]) || null) ||
-    (column === "entry" ? displayMyt12(kind, "created", str(r.createdon) || null) : ""),
+    column === "entry"
+      ? displayMyt12(kind, "created", guardEntryIso(kind, r[attribute], r.createdon))
+      : displayMyt12(kind, column, str(r[attribute]) || null),
 });
 
 /** DD/MM/YYYY from the date part of a date-only column; no time-zone shifting. */
 function dateOnly(value: unknown): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(str(value));
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+/** The visitor's date; when the form's entry time was replaced by the saved time, the date of that time. */
+function visitorDate(r: Raw): string {
+  const timeIn = Date.parse(str(r.cr336_timein));
+  const shown = guardEntryIso("visitor", r.cr336_timein, r.createdon);
+  if (shown && !Number.isNaN(timeIn) && Date.parse(shown) !== timeIn) {
+    return displayMyt12("visitor", "created", shown).split(" ")[0];
+  }
+  return dateOnly(r.cr336_date);
 }
 
 const DEFS: Record<GuardKind, ColumnDef[]> = {
@@ -93,7 +105,7 @@ const DEFS: Record<GuardKind, ColumnDef[]> = {
     signature("Tandatangan Pengawal", "cr336_guardsign"),
   ],
   visitor: [
-    { header: "Tarikh", attribute: "cr336_date", format: (r) => dateOnly(r.cr336_date) },
+    { header: "Tarikh", attribute: "cr336_date", format: visitorDate },
     when("visitor", "Masuk", "cr336_timein", "entry"),
     when("visitor", "Keluar", "cr336_timeout", "exit"),
     { header: "Lokasi", attribute: "cr336_location", format: (r) => locationLabel("visitor", r.cr336_location) },
