@@ -375,14 +375,14 @@ be added as an application user.
   dalam, Semua rekod) and a table; detail page in two columns. Phone (< 720 px):
   the links wrap on top, each table row becomes a stacked card with its action on
   the right, 44 px touch targets. Browser/Android back leaves a record for the list.
-- **Menunggu / Masih di dalam:** 10 rows a page; search by vehicle number or
-  driver name (visitor: name), filtered as the guard types, spaces ignored.
+- **Menunggu / Masih di dalam:** 10 rows a page; search by vehicle number,
+  driver name, company or purpose (visitor: name, company or purpose), filtered as the guard types, spaces ignored.
   **Carian lanjut** picks a Malaysia date range shared by both lists, within the
   **last 7 days** (today and the 6 before); empty = the last 24 hours as before.
   The list query now asks Dataverse only for open records (guard section empty
   or no exit), up to 500.
 - **Semua rekod:** every record of the gate for all time, newest first, server
-  pages of 10/25/50 with total count, search (vehicle/driver or visitor name),
+  pages of 10/25/50 with total count, search (vehicle/driver or visitor name, company, purpose),
   status filter (Menunggu pengawal / Masih di dalam / Sudah keluar) and an
   optional date range. Never signatures or phone numbers in the list.
 - **Reading vs changing:** `get` opens any record of the gate (so old ones can be

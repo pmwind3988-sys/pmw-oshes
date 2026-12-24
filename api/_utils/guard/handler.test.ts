@@ -168,6 +168,34 @@ describe("guard handler: list and get", () => {
     expect(xml).not.toMatch(/signature|contactnumber|email52ed/);
   });
 
+  it("all: searches company name and purpose of visit for both kinds", async () => {
+    const xmlFor = async (kind: string, q: string) => {
+      const { call, deps } = setup();
+      const fetchXml = vi.fn(async () => ({ value: [], total: 0, moreRecords: false }));
+      deps.dataverse = { fetchXml } as unknown as DataverseClient;
+      expect((await call({ action: "all", method: "GET", query: { kind, gate: "f3", q } })).status).toBe(200);
+      return (fetchXml.mock.calls[0] as unknown as [string, string])[1];
+    };
+    const like = (column: string, q: string) => `<condition attribute="${column}" operator="like" value="%${q}%"/>`;
+    const purpose = (column: string, ...values: number[]) =>
+      `<condition attribute="${column}" operator="in">${values.map((v) => `<value>${v}</value>`).join("")}</condition>`;
+
+    const contractorXml = await xmlFor("contractor", "CEMENT");
+    expect(contractorXml).toContain(like("cr336_vehiclenumber52ed", "CEMENT"));
+    expect(contractorXml).toContain(like("cr336_companyname52ed", "CEMENT"));
+    expect(contractorXml).toContain(purpose("cr336_purposeofvisit", 471810001));
+    // Spaces are ignored in a purpose, as in the waiting and inside lists.
+    expect(await xmlFor("contractor", "lain-laintugasan")).toContain(purpose("cr336_purposeofvisit", 471810006));
+
+    const visitorXml = await xmlFor("visitor", "ing");
+    expect(visitorXml).toContain(like("cr336_name", "ing"));
+    expect(visitorXml).toContain(like("cr336_companyname", "ing"));
+    expect(visitorXml).toContain(purpose("cr336_purposeofvisiting", 471810000, 471810001));
+
+    // Text that is no purpose adds no (empty, invalid) purpose condition.
+    expect(await xmlFor("visitor", "Tenaga")).not.toContain('attribute="cr336_purposeofvisiting" operator');
+  });
+
   it("all: refuses bad paging, status, search or dates", async () => {
     const { call } = setup();
     const all = (query: Record<string, string>) =>

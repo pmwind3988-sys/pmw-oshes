@@ -1,4 +1,4 @@
-import { formatPlate, purposeLabel, TABLES, type GuardKind } from "./gates.js";
+import { formatPlate, purposeLabel, purposesMatching, TABLES, type GuardKind } from "./gates.js";
 import { GUARD_FILLED_COLUMN } from "./store.js";
 import { displayMyt } from "./time.js";
 
@@ -12,7 +12,7 @@ export interface AllRecordsOptions {
   gates: number[];
   page: number;
   pageSize: number;
-  /** Matches the vehicle number or driver name (contractor), or the visitor name. */
+  /** Matches the vehicle number or driver name (contractor) or the visitor name, the company or the purpose. */
   search: string;
   status: GuardStatus | "";
   fromIso?: string;
@@ -47,8 +47,13 @@ const COLUMNS: Record<GuardKind, string[]> = {
 };
 
 const SEARCH_COLUMNS: Record<GuardKind, string[]> = {
-  contractor: ["cr336_vehiclenumber52ed", "cr336_fullname52ed"],
-  visitor: ["cr336_name"],
+  contractor: ["cr336_vehiclenumber52ed", "cr336_fullname52ed", "cr336_companyname52ed"],
+  visitor: ["cr336_name", "cr336_companyname"],
+};
+
+const PURPOSE_COLUMN: Record<GuardKind, string> = {
+  contractor: "cr336_purposeofvisit",
+  visitor: "cr336_purposeofvisiting",
 };
 
 function xmlEscape(s: string): string {
@@ -58,6 +63,17 @@ function xmlEscape(s: string): string {
 /** A `like` pattern that matches the text anywhere; the like wildcards in it are taken literally. */
 export function likeContains(text: string): string {
   return `%${xmlEscape(text.replace(/[[%_]/g, (c) => `[${c}]`))}%`;
+}
+
+/** Rows where a searched column contains the text, or the purpose's label does (stored as a choice number). */
+function searchFilter(kind: GuardKind, search: string): string {
+  if (!search) return "";
+  const columns = SEARCH_COLUMNS[kind]
+    .map((a) => `<condition attribute="${a}" operator="like" value="${likeContains(search)}"/>`)
+    .join("");
+  const values = purposesMatching(kind, search).map((v) => `<value>${v}</value>`).join("");
+  const purpose = values && `<condition attribute="${PURPOSE_COLUMN[kind]}" operator="in">${values}</condition>`;
+  return `<filter type="or">${columns}${purpose}</filter>`;
 }
 
 function statusFilter(kind: GuardKind, status: GuardStatus | ""): string {
@@ -81,11 +97,6 @@ export function buildAllRecordsFetchXml(kind: GuardKind, opts: AllRecordsOptions
   const range =
     (opts.fromIso ? `<condition attribute="${t.created}" operator="ge" value="${opts.fromIso}"/>` : "") +
     (opts.toIso ? `<condition attribute="${t.created}" operator="lt" value="${opts.toIso}"/>` : "");
-  const search = opts.search
-    ? `<filter type="or">${SEARCH_COLUMNS[kind]
-        .map((a) => `<condition attribute="${a}" operator="like" value="${likeContains(opts.search)}"/>`)
-        .join("")}</filter>`
-    : "";
   return (
     `<fetch page="${opts.page}" count="${opts.pageSize}" returntotalrecordcount="true">` +
     `<entity name="${ENTITY[kind]}">${attrs}` +
@@ -93,7 +104,7 @@ export function buildAllRecordsFetchXml(kind: GuardKind, opts: AllRecordsOptions
     `<condition attribute="${t.location}" operator="in">${gates}</condition>` +
     range +
     statusFilter(kind, opts.status) +
-    search +
+    searchFilter(kind, opts.search) +
     `</filter>` +
     // The id breaks ties so rows created in the same instant never repeat or skip between pages.
     `<order attribute="${t.created}" descending="true"/><order attribute="${t.id}" descending="true"/>` +

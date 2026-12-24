@@ -72,6 +72,16 @@ export function purposeLabel(kind: GuardKind, value: unknown): string {
   return typeof value === "number" ? (PURPOSE_LABELS[kind][value] ?? "") : "";
 }
 
+/** Purpose choices whose label contains the text, ignoring case and spaces. */
+export function purposesMatching(kind: GuardKind, search: string): number[] {
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, "");
+  const q = norm(search);
+  if (!q) return [];
+  return Object.entries(PURPOSE_LABELS[kind])
+    .filter(([, label]) => norm(label).includes(q))
+    .map(([value]) => Number(value));
+}
+
 /** Choice labels for each table's location column (contractor `cr336_lokasi`, visitor `cr336_location`). */
 export const LOCATION_LABELS: Record<GuardKind, Record<number, string>> = {
   contractor: {
