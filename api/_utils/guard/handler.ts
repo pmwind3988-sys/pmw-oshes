@@ -20,7 +20,7 @@ import {
   signatureAttributes,
 } from "./records.js";
 import { GUARD_FILLED_COLUMN, type Detail, type GuardStore } from "./store.js";
-import { exitValueFor, GUARD_LOOKBACK_DAYS, guardWindowStart, mytLocalToDate, mytToday, realTimeOfExit } from "./time.js";
+import { exitValueFor, GUARD_LOOKBACK_DAYS, guardEntryIso, guardWindowStart, mytLocalToDate, mytToday, realTimeOfExit } from "./time.js";
 
 export interface GuardRequest {
   method: string;
@@ -245,6 +245,7 @@ async function dispatch(
   if (action === "get") {
     const clean: Detail = {};
     for (const [k, v] of Object.entries(record)) if (!k.startsWith("@")) clean[k] = v;
+    clean.entryAt = guardEntryIso(kind, record[TABLES[kind].entry], record[TABLES[kind].created]);
     clean.purposeLabel = purposeLabel(kind, record[purposeColumn(kind)]);
     if (kind === "contractor") clean.cr336_vehiclenumber52ed = formatPlate(record.cr336_vehiclenumber52ed);
     return { status: 200, body: { record: clean, status: statusOf(kind, record), editable } };

@@ -5,12 +5,13 @@ const GATE_KEYS: readonly GateKey[] = ["f1f2", "f3", "f4", "corporate"];
 
 export const TABLES: Record<
   GuardKind,
-  { set: string; id: string; location: string; exit: string; created: "createdon" }
+  { set: string; id: string; location: string; entry: string; exit: string; created: "createdon" }
 > = {
   contractor: {
     set: "cr336_companyemployeedetails52eds",
     id: "cr336_companyemployeedetails52edid",
     location: "cr336_lokasi",
+    entry: "cr336_masakemasukankenderaan",
     exit: "cr336_masakeluarkenderaan",
     created: "createdon",
   },
@@ -18,6 +19,7 @@ export const TABLES: Record<
     set: "cr336_visitordatas",
     id: "cr336_visitordataid",
     location: "cr336_location",
+    entry: "cr336_timein",
     exit: "cr336_timeout",
     created: "createdon",
   },

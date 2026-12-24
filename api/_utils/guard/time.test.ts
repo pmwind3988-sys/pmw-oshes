@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayMyt, exitValueFor, realTimeOfExit, wallClockAsUtc } from "./time.js";
+import { displayMyt, exitValueFor, guardEntryIso, realTimeOfExit, wallClockAsUtc } from "./time.js";
 
 const now = new Date("2026-12-04T07:50:00Z"); // 15:50 MYT
 
@@ -36,6 +36,32 @@ describe("guard time conventions", () => {
   it("is empty for missing or invalid values", () => {
     expect(displayMyt("visitor", "exit", null)).toBe("");
     expect(displayMyt("visitor", "exit", "nonsense")).toBe("");
+  });
+});
+
+describe("guard page entry time", () => {
+  const created = "2026-12-24T05:48:33Z"; // 13:48 MYT
+
+  it("keeps the form's time when it is within an hour of the saved time", () => {
+    expect(guardEntryIso("contractor", "2026-12-24T13:39:00Z", created)).toBe("2026-12-24T05:39:00.000Z");
+    expect(guardEntryIso("visitor", "2026-12-24T05:39:00Z", created)).toBe("2026-12-24T05:39:00.000Z");
+    // Exactly one hour is kept; a minute more is not.
+    expect(guardEntryIso("visitor", "2026-12-24T04:00:00Z", "2026-12-24T05:00:00Z")).toBe("2026-12-24T04:00:00.000Z");
+    expect(guardEntryIso("visitor", "2026-12-24T03:59:00Z", "2026-12-24T05:00:00Z")).toBe("2026-12-24T05:00:00.000Z");
+  });
+
+  it("uses the saved time when the form's time is over an hour off, either way", () => {
+    // Real records: the form sent the day before, nine days before, and almost a day after.
+    expect(guardEntryIso("contractor", "2026-12-23T17:52:00Z", created)).toBe("2026-12-24T05:48:33.000Z");
+    expect(guardEntryIso("contractor", "2026-12-15T13:05:00Z", created)).toBe("2026-12-24T05:48:33.000Z");
+    expect(guardEntryIso("contractor", "2026-12-23T16:06:00Z", "2026-12-22T08:36:37Z")).toBe("2026-12-22T08:36:37.000Z");
+    expect(guardEntryIso("visitor", "2026-12-16T04:04:00Z", "2026-12-17T00:47:45Z")).toBe("2026-12-17T00:47:45.000Z");
+  });
+
+  it("falls back to whichever time exists", () => {
+    expect(guardEntryIso("contractor", null, created)).toBe("2026-12-24T05:48:33.000Z");
+    expect(guardEntryIso("contractor", "2026-12-24T13:39:00Z", undefined)).toBe("2026-12-24T05:39:00.000Z");
+    expect(guardEntryIso("visitor", "", null)).toBeNull();
   });
 });
 
