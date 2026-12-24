@@ -650,7 +650,7 @@ table.kv{border-collapse:collapse;width:100%}
     var rg = state.range[state.kind];
     var l = state.lists[state.kind];
     $("q").value = isAll ? a.q : find().q;
-    $("q").placeholder = state.kind === "contractor" ? "Cari no kenderaan atau nama pemandu" : "Cari nama pelawat";
+    $("q").placeholder = state.kind === "contractor" ? "Cari kenderaan, pemandu, syarikat, tujuan" : "Cari nama, syarikat, tujuan";
     $("from").value = isAll ? a.from : rg.from;
     $("to").value = isAll ? a.to : rg.to;
     $("st-wrap").hidden = !isAll;
@@ -924,7 +924,10 @@ table.kv{border-collapse:collapse;width:100%}
       if (loaded) {
         var all = state.sec === "wait" ? l.waiting : l.inside;
         var q = norm(f.q);
-        var hits = q ? all.filter(function (r) { return norm(r.title).indexOf(q) >= 0 || norm(r.name).indexOf(q) >= 0; }) : all;
+        // The subtitle is "company · purpose".
+        var hits = q ? all.filter(function (r) {
+          return [r.title, r.name, r.subtitle].some(function (v) { return norm(v).indexOf(q) >= 0; });
+        }) : all;
         total = hits.length;
         var pages = Math.max(1, Math.ceil(total / LIST_PAGE));
         if (f.page > pages) f.page = pages;
