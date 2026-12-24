@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { mapAllRow } from "./all.js";
 import { DataverseConflict, type DataverseClient } from "./dataverse.js";
 import { handleGuard, type GuardDeps, type GuardRequest } from "./handler.js";
 import { issueSession, createLoginBrake } from "./session.js";
@@ -447,6 +448,33 @@ describe("guard handler: exit and undo", () => {
   it("undo needs a valid `at`", async () => {
     const { call } = setup(contractor({ cr336_masakeluarkenderaan: "2026-12-04T07:48:00Z" }));
     expect((await call({ action: "undo-exit", body })).status).toBe(400);
+  });
+});
+
+describe("entry time over an hour from the saved time", () => {
+  const stale = {
+    createdon: "2026-12-04T07:00:00Z", // 15:00 MYT
+    cr336_masakemasukankenderaan: "2026-12-03T17:52:00Z",
+  };
+
+  it("shows the saved time in the all-records row", () => {
+    expect(mapAllRow("contractor", stale).entry).toBe("04/12/2026 15:00");
+    expect(mapAllRow("visitor", { createdon: stale.createdon, cr336_timein: "2026-11-20T12:39:00Z" }).entry).toBe("04/12/2026 15:00");
+  });
+
+  it("gives the record page the same time and leaves the stored one alone", async () => {
+    const { call } = setup(contractor(stale));
+    const res = await call({ action: "get", method: "GET", query: { kind: "contractor", gate: "f3", id: ID } });
+    expect(res.body).toMatchObject({
+      record: { entryAt: "2026-12-04T07:00:00.000Z", cr336_masakemasukankenderaan: stale.cr336_masakemasukankenderaan },
+    });
+  });
+
+  it("shows the saved time in the waiting list", async () => {
+    const get = vi.fn(async () => ({ body: { value: [stale] } as unknown, etag: ETAG }));
+    const client = { get, patch: vi.fn(), fetchXml: vi.fn() } as unknown as DataverseClient;
+    const out = await createDataverseGuardStore(client).list("contractor", "f3", "2026-12-03T07:50:00.000Z");
+    expect(out.waiting[0].time).toBe("04/12/2026 15:00");
   });
 });
 

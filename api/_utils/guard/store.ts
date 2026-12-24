@@ -1,5 +1,5 @@
 import type { DataverseClient } from "./dataverse.js";
-import { displayMyt } from "./time.js";
+import { displayMyt, guardEntryIso } from "./time.js";
 import { formatPlate, gateChoices, purposeLabel, TABLES, type GateKey, type GuardKind } from "./gates.js";
 
 export interface ListRow {
@@ -97,15 +97,13 @@ function toRow(kind: GuardKind, r: Record<string, unknown>): ListRow {
   const t = TABLES[kind];
   const company = text(r[kind === "contractor" ? "cr336_companyname52ed" : "cr336_companyname"]);
   const purpose = purposeLabel(kind, r[kind === "contractor" ? "cr336_purposeofvisit" : "cr336_purposeofvisiting"]);
-  const entry = text(r[kind === "contractor" ? "cr336_masakemasukankenderaan" : "cr336_timein"]);
   return {
     id: text(r[t.id]),
     title: kind === "contractor" ? formatPlate(r.cr336_vehiclenumber52ed) : text(r.cr336_name),
     name: text(r[kind === "contractor" ? "cr336_fullname52ed" : "cr336_name"]),
     subtitle: [company, purpose].filter(Boolean).join(" · "),
-    time: entry
-      ? displayMyt(kind, "entry", entry)
-      : displayMyt(kind, "created", text(r.createdon) || null),
+    // Already true UTC, so it is shown like the created time.
+    time: displayMyt(kind, "created", guardEntryIso(kind, r[t.entry], r.createdon)),
   };
 }
 

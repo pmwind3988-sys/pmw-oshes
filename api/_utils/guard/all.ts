@@ -1,6 +1,6 @@
 import { formatPlate, purposeLabel, purposesMatching, TABLES, type GuardKind } from "./gates.js";
 import { GUARD_FILLED_COLUMN } from "./store.js";
-import { displayMyt } from "./time.js";
+import { displayMyt, guardEntryIso } from "./time.js";
 
 /** Where a record stands, as the guard page shows it. */
 export type GuardStatus = "waiting" | "inside" | "out";
@@ -133,7 +133,6 @@ export interface AllRow {
 
 export function mapAllRow(kind: GuardKind, r: Record<string, unknown>): AllRow {
   const c = kind === "contractor";
-  const entry = text(r[c ? "cr336_masakemasukankenderaan" : "cr336_timein"]);
   const company = text(r[c ? "cr336_companyname52ed" : "cr336_companyname"]);
   const purpose = purposeLabel(kind, r[c ? "cr336_purposeofvisit" : "cr336_purposeofvisiting"]);
   return {
@@ -141,7 +140,8 @@ export function mapAllRow(kind: GuardKind, r: Record<string, unknown>): AllRow {
     title: c ? formatPlate(r.cr336_vehiclenumber52ed) : text(r.cr336_name),
     name: text(r[c ? "cr336_fullname52ed" : "cr336_name"]),
     subtitle: [company, purpose].filter(Boolean).join(" · "),
-    entry: entry ? displayMyt(kind, "entry", entry) : displayMyt(kind, "created", text(r.createdon) || null),
+    // Already true UTC, so it is shown like the created time.
+    entry: displayMyt(kind, "created", guardEntryIso(kind, r[TABLES[kind].entry], r.createdon)),
     exit: displayMyt(kind, "exit", text(r[TABLES[kind].exit]) || null),
     pass: text(r.cr336_nopass),
     status: statusOf(kind, r),

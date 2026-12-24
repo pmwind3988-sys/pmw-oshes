@@ -80,6 +80,24 @@ export function displayMyt12(
   return `${m[1]} ${h % 12 || 12}:${m[3]} ${h < 12 ? "AM" : "PM"}`;
 }
 
+const MAX_ENTRY_GAP_MS = 60 * 60 * 1000;
+
+/**
+ * The entry time the guard page shows, as a true UTC ISO string. The arrival
+ * form sometimes sends an old (or future) time, so when it is over an hour from
+ * when the record was saved, the saved time is used. Null when neither exists.
+ * Supervisor records and exports keep the form's time (see records.ts).
+ */
+export function guardEntryIso(kind: GuardKind, entry: unknown, created: unknown): string | null {
+  const parse = (v: unknown) => (typeof v === "string" && v ? new Date(v).getTime() : NaN);
+  // The contractor entry is Malaysia wall clock stored as UTC.
+  const formTime = parse(entry) - (kind === "contractor" ? MYT_OFFSET_MS : 0);
+  const saved = parse(created);
+  const useSaved = Number.isNaN(formTime) || Math.abs(formTime - saved) > MAX_ENTRY_GAP_MS;
+  const t = useSaved ? saved : formTime;
+  return Number.isNaN(t) ? null : new Date(t).toISOString();
+}
+
 /** A Malaysia wall-clock "YYYY-MM-DDTHH:mm" (as a datetime-local input gives it) as the real instant, or null. */
 export function mytLocalToDate(value: unknown): Date | null {
   if (typeof value !== "string") return null;

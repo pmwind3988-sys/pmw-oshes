@@ -43,6 +43,8 @@ h2{font-size:1rem;margin:0 0 6px}
 .signin legend{font-weight:bold;padding:0 4px}
 .signin label{display:block;margin:10px 0 3px;font-weight:bold;font-size:1rem}
 .signin .inp{width:100%}
+.pw{display:flex;gap:6px}
+.pw .inp{flex:1;min-width:0}
 .gates{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px}
 .gates label{display:inline-flex;align-items:center;gap:6px;font-weight:normal;margin:0;min-height:32px}
 .gates input{width:18px;height:18px;margin:0}
@@ -181,7 +183,10 @@ table.kv{border-collapse:collapse;width:100%}
       <legend id="si-title">Log masuk</legend>
       <div id="si-pw-wrap">
         <label for="si-pw">Kata laluan</label>
-        <input class="inp" id="si-pw" type="password" autocomplete="current-password">
+        <div class="pw">
+          <input class="inp" id="si-pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <button type="button" class="btn" id="si-pw-show" aria-controls="si-pw" aria-label="Tunjuk kata laluan">Tunjuk</button>
+        </div>
       </div>
       <label id="si-gates-l">Pintu pengawal</label>
       <div class="gates" id="si-gates" role="radiogroup" aria-labelledby="si-gates-l">
@@ -528,6 +533,16 @@ table.kv{border-collapse:collapse;width:100%}
     $("si-err").firstChild.textContent = text || "";
   }
 
+  function showPassword(on) {
+    $("si-pw").type = on ? "text" : "password";
+    $("si-pw-show").textContent = on ? "Sembunyi" : "Tunjuk";
+    $("si-pw-show").setAttribute("aria-label", (on ? "Sembunyi" : "Tunjuk") + " kata laluan");
+  }
+  $("si-pw-show").addEventListener("click", function () {
+    showPassword($("si-pw").type === "password");
+    $("si-pw").focus();
+  });
+
   // changing = true: session still open, only gate and name change (no password).
   var changing = false;
   function showSignin(change, message) {
@@ -535,6 +550,7 @@ table.kv{border-collapse:collapse;width:100%}
     stopUndo();
     $("si-title").textContent = changing ? "Tukar pintu atau nama" : "Log masuk";
     $("si-pw-wrap").hidden = changing;
+    showPassword(false);
     $("si-go").textContent = changing ? "Simpan" : "Masuk";
     $("si-cancel").hidden = !changing;
     $("si-logout").hidden = !changing;
@@ -1198,7 +1214,7 @@ table.kv{border-collapse:collapse;width:100%}
       ["Tel pemandu", rec.cr336_contactnumber52ed],
       ["Tel pembantu", rec.cr336_email52ed],
       ["No TNB", rec.cr336_address52ed],
-      ["Masuk", rec.cr336_masakemasukankenderaan ? fmtMyt(rec.cr336_masakemasukankenderaan, true) : fmtMyt(rec.createdon, false)]
+      ["Masuk", fmtMyt(rec.entryAt)]
     ] : [
       ["Nama", rec.cr336_name],
       ["Syarikat", rec.cr336_companyname],
@@ -1206,7 +1222,7 @@ table.kv{border-collapse:collapse;width:100%}
       ["Tujuan", rec.purposeLabel],
       ["Lain-lain", rec.cr336_others],
       ["Butiran", rec.cr336_purposeofvisit],
-      ["Masuk", fmtMyt(rec.cr336_timein || rec.createdon, false)]
+      ["Masuk", fmtMyt(rec.entryAt)]
     ];
     renderGuardSection(c, rec, status, exitAt);
     $("d-info-h").textContent = c ? "Maklumat pemandu" : "Maklumat pelawat";
